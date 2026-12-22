@@ -1,6 +1,7 @@
 // Everything about goods: what is here, how long it lasts, what to order and what will not sell.
 
 import { parts, yearBefore } from './days.js';
+import { roundUp } from './words.js';
 
 const RECENT = 28; // days used to work out the usual daily use
 const LOOK_BACK = 90; // for goods that have been sold out for a while
@@ -183,7 +184,8 @@ function orderFor(item, facts, { today, start, event }) {
     usual = Math.max(0, Math.max(safe(use * season), enough) - sellable);
   }
   const big = event && start + item.lead <= event.date ? eventNeed(item, lots, event, start) : null;
-  const amount = Math.max(usual, big?.short ?? 0);
+  // Rounded here, so that the money belongs to the pieces on the page.
+  const amount = roundUp(Math.max(usual, big?.short ?? 0), item.unit);
   if (amount < (Number.isInteger(item.bought[0]?.amount) ? 0.5 : 0.05)) return null;
   const forEvent = big && big.short >= usual;
   return {
@@ -191,6 +193,7 @@ function orderFor(item, facts, { today, start, event }) {
     cost: amount * facts.cost,
     late: daysLeft < item.lead,
     by: today + Math.max(0, Math.floor(daysLeft - item.lead)),
+    arrives: today + Math.max(0, Math.floor(daysLeft - item.lead)) + item.lead,
     event: big?.short > 0.5 ? { name: event.name, lastYear: big.lastYear, days: event.days } : null,
     parts: Boolean(forEvent && keeps && keeps < event.date - start),
   };

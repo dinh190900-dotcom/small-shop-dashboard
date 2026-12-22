@@ -119,42 +119,44 @@ export function salesColumns(list, chosen, kind, currency, width, choose) {
   return svg(width, height, 'Net sales', moneyAxis(steps, y, left, width, currency), columns);
 }
 
-/** From last year's gross profit to this year's, step by step. */
-export function bridge(start, steps, end, currency, width) {
+/**
+ * What made the change: one bar for each reason, from a line in the middle, and the sum below.
+ * `floor` is the smallest amount that fills a side, so that a small change also looks small.
+ */
+export function differences(steps, total, floor, currency, width) {
   const [row, bars, top] = [44, 16, 8];
   const left = Math.min(118, width * 0.34);
-  const right = width - 76;
-  const levels = [start.value];
-  for (const step of steps) levels.push(levels.at(-1) + step.value);
-  const [low, high] = [Math.min(0, ...levels), Math.max(...levels, end.value, 1)];
-  const x = (value) => left + ((value - low) / (high - low)) * (right - left);
-  const rows = [
-    { ...start, from: 0, to: start.value, colour: COLOURS.grey, words: money(start.value, currency) },
-    ...steps.map((step, i) => ({
-      ...step,
-      from: levels[i],
-      to: levels[i + 1],
-      colour: step.value < 0 ? COLOURS.dark : COLOURS.pale,
-      words: signed(step.value, currency),
-    })),
-    { ...end, from: 0, to: end.value, colour: COLOURS.green, words: money(end.value, currency) },
-  ];
+  const room = 62; // for the amount beside a bar
+  const middle = left + (width - left) / 2;
+  const most = Math.max(floor, Math.abs(total.value), ...steps.map((step) => Math.abs(step.value)), 1);
+  const long = (value) => (Math.abs(value) / most) * (width - middle - room);
+  const height = top + (steps.length + 1) * row;
   return svg(
     width,
-    rows.length * row + top,
-    'Why gross profit changed',
-    line(x(0), 0, x(0), rows.length * row + top, { class: 'base' }),
-    rows.map((r, i) => {
-      const y = top + i * row;
-      const [a, b] = [Math.min(x(r.from), x(r.to)), Math.max(x(r.from), x(r.to))];
-      const side =
-        r.from === 0 && i !== 0 && i !== rows.length - 1 ? 'none' : r.to >= r.from ? 'right' : 'left';
+    height,
+    'What changed the gross profit',
+    line(middle, 0, middle, height, { class: 'base' }),
+    [...steps, total].map((step, i) => {
+      const y = top + i * row + (i === steps.length ? 6 : 0);
+      const up = step.value >= 0;
+      const size = Math.max(1.5, long(step.value));
+      const shades = i === steps.length ? [COLOURS.green, COLOURS.ink] : [COLOURS.pale, COLOURS.dark];
       return [
-        text(0, y + 13, r.name, { class: 'strong' }),
-        text(0, y + 28, r.note),
-        bar(a, y + 3, Math.max(1.5, b - a), bars, r.colour, b - a < 6 ? 'none' : side),
-        i < rows.length - 1 && line(x(r.to), y + 3 + bars, x(r.to), y + row + 3, { class: 'join' }),
-        text(b + 7, y + 15, r.words, { class: 'strong' }),
+        i === steps.length && line(0, y - 7, width, y - 7, { class: 'grid' }),
+        text(0, y + 13, step.name, { class: 'strong' }),
+        text(0, y + 28, step.note),
+        bar(
+          up ? middle : middle - size,
+          y + 3,
+          size,
+          bars,
+          up ? shades[0] : shades[1],
+          size < 6 ? 'none' : up ? 'right' : 'left',
+        ),
+        text(up ? middle + size + 7 : middle - size - 7, y + 15, signed(step.value, currency), {
+          class: 'strong',
+          'text-anchor': up ? 'start' : 'end',
+        }),
       ];
     }),
   );
@@ -275,21 +277,21 @@ export function hourColumns(hours, many = 1) {
 /** One line over the months, with the first, the highest and the last point named. */
 export function monthLine(list, currency, width) {
   const [height, base] = [152, 124];
-  const top = Math.max(...list.map((m) => m.revenue), 1);
+  const top = Math.max(...list.map((m) => m.profit), 1);
   const [left, right] = [6, width - 8];
   const x = (i) => left + ((right - left) * i) / Math.max(1, list.length - 1);
   const y = (value) => base - ((base - 24) * Math.max(0, value)) / top;
   const last = list.length - 1;
-  const high = list.findIndex((m) => m.revenue === top);
+  const high = list.findIndex((m) => m.profit === top);
   const end = list[last].partial && last > 0 ? last - 1 : last;
   const path = (points) =>
-    points.map(([i, m], n) => `${n ? 'L' : 'M'}${x(i).toFixed(1)} ${y(m.revenue).toFixed(1)}`).join('');
+    points.map(([i, m], n) => `${n ? 'L' : 'M'}${x(i).toFixed(1)} ${y(m.profit).toFixed(1)}`).join('');
   const all = list.map((m, i) => [i, m]);
   const anchor = (i) => (i < 2 ? 'start' : i > last - 2 ? 'end' : 'middle');
   return svg(
     width,
     height,
-    'Net sales by month',
+    'Gross profit by month',
     line(0, base, width, base, { class: 'base' }),
     draw('path', { d: path(all.slice(0, end + 1)), class: 'line', stroke: COLOURS.green }),
     end < last &&
@@ -299,13 +301,13 @@ export function monthLine(list, currency, width) {
         stroke: COLOURS.green,
         'stroke-dasharray': '3 4',
       }),
-    draw('circle', { cx: x(last), cy: y(list[last].revenue), r: 4, fill: COLOURS.green, class: 'dot' }),
+    draw('circle', { cx: x(last), cy: y(list[last].profit), r: 4, fill: COLOURS.green, class: 'dot' }),
     text(x(high), y(top) - 9, shortMoney(top, currency), { 'text-anchor': anchor(high), class: 'strong' }),
     high !== last &&
       text(
         x(last),
-        y(list[last].revenue) + (list[last - 1]?.revenue > list[last].revenue ? 18 : -9),
-        shortMoney(list[last].revenue, currency),
+        y(list[last].profit) + (list[last - 1]?.profit > list[last].profit ? 18 : -9),
+        shortMoney(list[last].profit, currency),
         {
           'text-anchor': 'end',
           class: 'strong',
@@ -320,7 +322,7 @@ export function monthLine(list, currency, width) {
       const wide = (right - left) / Math.max(1, last);
       const spot = draw('rect', { x: x(i) - wide / 2, y: 0, width: wide, height: base, fill: 'transparent' });
       addTip(spot, `${periodName(m, 'month')}${m.partial ? ', so far' : ''}`, [
-        [money(m.revenue, currency), 'net sales', COLOURS.green],
+        [money(m.profit, currency), 'gross profit', COLOURS.green],
       ]);
       return spot;
     }),

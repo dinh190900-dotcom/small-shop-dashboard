@@ -32,9 +32,12 @@ const ENDS = {
   pack: 'packs',
 };
 
-export function amount(value, unit, up = false) {
-  const whole = up ? Math.ceil(value - 0.05) : Math.round(value);
-  const rounded = ENDS[unit] ? whole : Number(value.toFixed(Math.abs(value) < 10 ? 1 : 0));
+/** Whole pieces, or a tenth of a kilo. */
+export const roundUp = (value, unit) =>
+  ENDS[unit] ? Math.ceil(value - 0.05) : Math.ceil(value * 10 - 0.01) / 10;
+
+export function amount(value, unit) {
+  const rounded = ENDS[unit] ? Math.round(value) : Number(value.toFixed(Math.abs(value) < 10 ? 1 : 0));
   const number = rounded === 0 && value > 0.004 ? 'less than 1' : rounded.toLocaleString('en-GB');
   return `${number} ${rounded === 1 || number === 'less than 1' ? unit : (ENDS[unit] ?? unit)}`.trim();
 }

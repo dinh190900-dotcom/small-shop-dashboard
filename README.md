@@ -22,7 +22,7 @@ The page reads the Excel file itself. Change a number in Excel, save, open the f
 
 | Dashboard    | The question                             | How it answers                                                                                                                       |
 | ------------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **Today**    | Is anything wrong, and what comes first? | At most five things to do, the last day beside the same weekday in the weeks before, what to order, and the next busy hours          |
+| **Today**    | Is anything wrong, and what comes first? | At most five things to do, the last day beside the same weekday in the weeks before, and what to order                               |
 | **Sales**    | Do we earn more or less, and why?        | Net sales and gross profit by week, month or quarter beside last year, and whether customers, spending or margin made the difference |
 | **Products** | What earns the money, and what changed?  | Every product by gross profit, with its change on last year. Choose one to see its months, returns and sizes that are sold out       |
 | **Stock**    | What to buy, and what to stop buying?    | How many days the goods last, against the days a delivery takes. One order amount for each item, with the next big day already in it |
@@ -48,7 +48,7 @@ More in [How it works](docs/HOW-IT-WORKS.md).
 ## How the numbers were checked
 
 - The invented shops are known exactly, so each cleaned sale, delivery and loss is compared with the true one, row by row. The rows that became questions are compared without their price.
-- The order advice was followed day by day for a year in each invented shop: `node tests/backtest.js`. Between 3% and 7% of what people wanted could not be sold.
+- The order advice was followed day by day for a year in each invented shop: `node tests/backtest.js`. Between 2% and 7% of what people wanted could not be sold.
 - Every monthly total, stock level and best-before date is worked out a second time in Python, in another way, and must agree to the cent. The changes of the products add up to the change of the shop, for every week, month and quarter.
 - The pages are tested in Chromium from 320 to 1920 px, also with larger text. They have not been tested in Safari, Firefox or on real phones.
 

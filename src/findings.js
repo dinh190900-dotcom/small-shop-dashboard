@@ -5,6 +5,9 @@ import { family } from './stock.js';
 import { amount, many, money, percent } from './words.js';
 
 const sum = (list, value) => list.reduce((total, entry) => total + value(entry), 0);
+/** A smaller change than this is called “about the same”. */
+export const LEVEL = 0.02;
+
 export const share = (now, before) => (before > 0 ? now / before - 1 : null);
 
 /** Is the change more than the usual ups and downs? Compared with how much single receipts differ. */
@@ -46,7 +49,7 @@ export function salesTitle(period, before, kind) {
   const name = period.partial ? `${periodName(period, kind)} so far` : periodName(period, kind);
   const moved = before && share(period.revenue, before.revenue);
   if (!before || before.basis !== 'last year' || moved === null) return `Net sales in ${name}`;
-  if (judge(period, before) === 'same') return `${name}: about the same as last year`;
+  if (Math.abs(moved) < LEVEL) return `${name}: about the same as last year`;
   return `${name}: ${percent(Math.abs(moved))} ${moved > 0 ? 'above' : 'below'} last year`;
 }
 
@@ -165,10 +168,10 @@ export function todoList(shop) {
   if (before?.basis === 'last year' && lost < -0.1 && judge(month, before) !== 'same') {
     const gone = shop.missing(month, before);
     const note = gone.length
-      ? `${gone[0].name}${andMore(gone)} sold out all month. They brought ${money(
+      ? `${gone[0].name}${andMore(gone)} sold out all month, ${money(
           sum(gone, (g) => g.revenue),
           currency,
-        )} last year`
+        )} of sales last year`
       : `${money(before.profit - month.profit, currency)} less gross profit so far this month`;
     add('now', 'sales', `Sales are ${percent(-share(month.revenue, before.revenue))} below last year`, note);
   }

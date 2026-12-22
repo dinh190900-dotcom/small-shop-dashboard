@@ -2,7 +2,7 @@
 
 import { periodName } from './days.js';
 import { make } from './dom.js';
-import { judge, share, span } from './findings.js';
+import { judge, LEVEL, share, span } from './findings.js';
 import { money, percent } from './words.js';
 
 /** A white card. The title says what the numbers show, the line under it says what they are. */
@@ -55,7 +55,7 @@ export function against(field, period, before, currency) {
   if (moved === null) return [null];
   const verdict = judge(period, before);
   const was = `last year ${money(before[field], currency)}`;
-  if (verdict === 'same' && Math.abs(moved) < 0.15) return [`About the same, ${was}`];
+  if (Math.abs(moved) < LEVEL) return [`About the same, ${was}`];
   const words = `${moved > 0 ? '▲' : '▼'} ${percent(Math.abs(moved))}, ${was}`;
   return [words, verdict === 'same' ? null : moved > 0 ? 'good' : 'bad'];
 }
@@ -72,7 +72,8 @@ export function basis(period, before) {
     period.kind !== 'week' && before.weekdays > 0 && Math.abs(plain - even) >= 0.02
       ? ` On the same weekdays: ${even > 0 ? '+' : '−'}${percent(Math.abs(even))}.`
       : '';
-  return `${days}, beside ${span(before)}.${open}${weekdays}`;
+  const chance = judge(period, before) === 'same' && Math.abs(plain) >= LEVEL;
+  return `${days}, beside ${span(before)}.${open}${weekdays}${chance ? ' A difference like this can be chance.' : ''}`;
 }
 
 /** Week, month or quarter, and which one. The choice is kept when the page changes. */

@@ -91,6 +91,36 @@ test('a column of the chart chooses the time, by mouse and by keyboard', async (
   assert.match(await page.locator('.head .soft').textContent(), /^1 Oct to 20 Dec 2026/);
 });
 
+test('every week, month and quarter can be chosen and shows its own numbers', async (t) => {
+  await Promise.all(
+    ['cafe', 'flowers', 'clothes'].flatMap((key) =>
+      ['sales', 'products'].map(async (tab) => {
+        const page = await open(t, `#${key}/${tab}`);
+        for (const kind of ['Week', 'Month', 'Quarter']) {
+          await page.getByLabel(kind, { exact: true }).check();
+          const wrong = await page.evaluate(async (inTitle) => {
+            const list = [];
+            const select = () => document.querySelector('.picker select');
+            for (let i = 0; i < select().options.length; i++) {
+              select().value = i;
+              select().dispatchEvent(new Event('change'));
+              await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)));
+              const chosen = select().selectedOptions[0];
+              const title = document.querySelector('.head h2').textContent;
+              const strong = document.querySelectorAll('.period[aria-pressed=true]').length;
+              const right =
+                chosen.index === i && (!inTitle || (title.includes(chosen.textContent) && strong === 1));
+              if (!right) list.push(`${chosen.textContent}: ${title}, ${strong} columns`);
+            }
+            return list;
+          }, tab === 'sales');
+          assert.deepEqual(wrong, [], `${key} ${tab} ${kind}`);
+        }
+      }),
+    ),
+  );
+});
+
 test('bars are as long as the numbers say', async (t) => {
   const page = await open(t, '#clothes/products');
   const bars = await page

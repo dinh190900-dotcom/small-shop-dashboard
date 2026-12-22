@@ -33,18 +33,12 @@ function facts(shop, product, period, before) {
   const rise = dearer(shop).find((r) => r.name === product.name);
   const list = [];
   if (product.sold)
-    list.push([
-      money(product.revenue / Math.max(1, product.sold - product.returned), currency, true),
-      'average price',
-    ]);
+    list.push([money(product.revenue / Math.max(1, product.kept), currency, true), 'average price']);
   if (product.profit !== null && product.sold)
-    list.push([
-      money(product.profit / Math.max(1, product.sold - product.returned), currency, true),
-      'gross profit on each',
-    ]);
+    list.push([money(product.profit / Math.max(1, product.kept), currency, true), 'gross profit on each']);
   if (before?.basis === 'last year')
-    list.push([count(product.sold), `sold, last year ${count(product.soldBefore)}`]);
-  else list.push([count(product.sold), 'sold']);
+    list.push([count(product.kept), `sold, less returns. Last year ${count(product.keptBefore)}`]);
+  else list.push([count(product.kept), 'sold, less returns']);
   if (lately?.returned && lately.sold >= 20)
     list.push([percent(lately.returned / lately.sold), 'came back in the last 90 days']);
   for (const item of gone.slice(0, 2))
@@ -59,36 +53,6 @@ function facts(shop, product, period, before) {
     { class: 'facts' },
     list.map(([value, words, tone]) =>
       make('div', null, make('dt', null, words), make('dd', { class: tone || null }, value)),
-    ),
-  );
-}
-
-function groupsCard(goods, currency) {
-  const groups = new Map();
-  for (const g of goods) groups.set(g.group, (groups.get(g.group) ?? 0) + (g.profit ?? 0));
-  const list = [...groups].filter(([name, value]) => name && value > 0).sort((a, b) => b[1] - a[1]);
-  if (list.length < 2) return null;
-  const total = list.reduce((all, [, value]) => all + value, 0);
-  const shown =
-    list.length > 5
-      ? [...list.slice(0, 4), ['Others', list.slice(4).reduce((all, [, v]) => all + v, 0)]]
-      : list;
-  return card(
-    'side',
-    `${list[0][0]}: ${percent(list[0][1] / total)} of gross profit`,
-    'Each group of products',
-    make(
-      'ul',
-      { class: 'bars' },
-      shown.map(([name, value]) =>
-        make(
-          'li',
-          null,
-          make('span', null, name),
-          make('b', null, money(value, currency)),
-          make('i', { style: `width:${((value / list[0][1]) * 100).toFixed(1)}%` }),
-        ),
-      ),
     ),
   );
 }
@@ -181,12 +145,12 @@ export function productsPage(shop, state, refresh) {
         'side',
         chosen.name,
         before && chosen.change !== null && Math.abs(chosen.change) >= 1
-          ? `Gross profit ${chosen.change < 0 ? 'down' : 'up'} ${money(Math.abs(chosen.change), currency)}${share(chosen.sold, chosen.soldBefore) === null ? '' : `, ${many(Math.abs(chosen.sold - chosen.soldBefore), 'piece')} ${chosen.sold < chosen.soldBefore ? 'fewer' : 'more'} sold`}`
-          : 'Net sales by month',
-        live((width) => monthLine(shop.trend(chosen.name), currency, width)),
+          ? `Gross profit ${chosen.change < 0 ? 'down' : 'up'} ${money(Math.abs(chosen.change), currency)}${share(chosen.kept, chosen.keptBefore) === null ? '' : `, ${many(Math.abs(chosen.kept - chosen.keptBefore), 'piece')} ${chosen.kept < chosen.keptBefore ? 'fewer' : 'more'} sold`}`
+          : null,
+        chosen.profit !== null && make('h3', null, 'Gross profit by month'),
+        chosen.profit !== null && live((width) => monthLine(shop.trend(chosen.name), currency, width)),
         facts(shop, chosen, period, before),
       ),
-      groupsCard(goods, currency),
     ),
   ];
 }

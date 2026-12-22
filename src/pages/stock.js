@@ -33,12 +33,22 @@ function advice(item, shop) {
   const when = order.by <= today ? 'today' : `by ${shortDate(order.by)}`;
   const why = order.event
     ? `${order.event.name}, last year ${amount(order.event.lastYear, '')}`
-    : `about ${money(order.cost, currency)}`;
+    : `here about ${dayMonth(order.arrives)} · ${money(order.cost, currency)}`;
   return [
-    `Order ${amount(Math.max(order.amount, 0.1), item.unit, true)}`,
+    `Order ${amount(order.amount, item.unit)}`,
     `${when}${order.parts ? ', in two deliveries' : ''} · ${why}`,
   ];
 }
+
+export const orderLegend = (shop) =>
+  legend(
+    ['block', COLOURS.dark, 'Lasts'],
+    ['block', COLOURS.red, 'Too short'],
+    ...(shop.stock.some((item) => item.spoils > 0)
+      ? [['block', COLOURS.amber, 'Not sold before its date']]
+      : []),
+    ['upright', COLOURS.ink, 'A delivery takes this long'],
+  );
 
 export function orderList(shop, limit) {
   const list = byNeed(shop).slice(0, limit);
@@ -76,6 +86,7 @@ export function orderList(shop, limit) {
           'span',
           { class: `lasts${item.daysLeft < item.lead && item.use > 0 ? ' bad' : ''}` },
           lasts(item),
+          item.daysLeft > 0 && item.spoils > 0.5 && make('small', null, 'then too old'),
         ),
         make('div', { class: 'advice' }, make('b', null, what), make('span', null, why)),
       );
@@ -144,7 +155,7 @@ function clearCard(shop) {
     money(lot.past ? lot.amount * lot.cost : worth, currency),
     lot.past
       ? `${amount(lot.amount, item.unit)} to be used by ${dayMonth(lot.bestBefore)}`
-      : `${amount(lot.tooMuch, item.unit)} too many before ${shortDate(lot.bestBefore)}`,
+      : `${amount(lot.tooMuch, item.unit)} will not sell by ${shortDate(lot.bestBefore)}`,
     'bad',
   ]);
   const named = new Set(over.map(([name]) => name));
@@ -171,6 +182,8 @@ function wasteCard(shop) {
   const list = shop.losses(shop.known - 90, shop.known);
   if (!list.length) return null;
   const total = list.reduce((all, l) => all + l.cost, 0);
+  const rest = list.slice(4).reduce((all, l) => all + l.cost, 0);
+  const shown = [...list.slice(0, 4), ...(rest ? [{ name: 'Others', cost: rest }] : [])];
   return card(
     'side',
     list.length > 1 && list[0].cost > total * 0.3
@@ -180,17 +193,15 @@ function wasteCard(shop) {
     make(
       'ul',
       { class: 'bars' },
-      list
-        .slice(0, 4)
-        .map((l) =>
-          make(
-            'li',
-            null,
-            make('span', null, l.name, l.reason && make('em', null, ` ${l.reason.toLowerCase()}`)),
-            make('b', null, money(l.cost, currency)),
-            make('i', { style: `width:${((l.cost / list[0].cost) * 100).toFixed(1)}%` }),
-          ),
+      shown.map((l) =>
+        make(
+          'li',
+          null,
+          make('span', null, l.name, l.reason && make('em', null, ` ${l.reason.toLowerCase()}`)),
+          make('b', null, money(l.cost, currency)),
+          make('i', { style: `width:${((l.cost / list[0].cost) * 100).toFixed(1)}%` }),
         ),
+      ),
     ),
   );
 }
@@ -247,11 +258,7 @@ export function stockPage(shop, state, refresh) {
           : daily > 0 && `Enough for about ${many(Math.round(total / daily), 'day')}`,
         minus ? 'bad' : null,
       ),
-      tile(
-        'Hardly sells',
-        money(slow, currency),
-        slow && total ? `${percent(slow / total)} of the stock` : 'No slow goods',
-      ),
+      slow > 0 && tile('Hardly sells', money(slow, currency), `${percent(slow / total)} of the stock`),
       shop.between(0, known).wasted > 0 &&
         tile(
           'Thrown away in 4 weeks',
@@ -267,14 +274,7 @@ export function stockPage(shop, state, refresh) {
           ? `${many(orders.length, 'item')} to order`
           : 'Nothing runs out before a delivery',
       `How long the goods last, from today to ${DAYS} days. Orders already on the way are not in the file.`,
-      legend(
-        ['block', COLOURS.dark, 'Lasts'],
-        ['block', COLOURS.red, 'Too short'],
-        ...(stock.some((item) => item.spoils > 0)
-          ? [['block', COLOURS.amber, 'Not sold before its date']]
-          : []),
-        ['upright', COLOURS.ink, 'A delivery takes this long'],
-      ),
+      orderLegend(shop),
       orderList(shop, state.allStock ? list.length : Math.max(SHOWN, orders.length)),
       list.length > SHOWN &&
         make(

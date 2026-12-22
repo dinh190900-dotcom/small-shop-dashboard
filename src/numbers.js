@@ -176,7 +176,11 @@ export function analyse(shop) {
     const before = periodOf(period.from - 1, period.kind);
     if (before.from < firstSale) return null;
     const length = period.to - period.from;
-    return { basis: 'before', ...between(before.from, Math.min(before.from + length, before.to)) };
+    return {
+      basis: 'before',
+      ends: before.to,
+      ...between(before.from, Math.min(before.from + length, before.to)),
+    };
   }
 
   /** What each product earned, next to what it earned in another time. */
@@ -213,19 +217,20 @@ export function analyse(shop) {
         profit: profit(now),
         margin: now.known && now.revenue > 0 ? 1 - now.cost / now.revenue : null,
         change: before && now.known && then.known ? profit(now) - profit(then) : null,
-        soldBefore: before ? then.sold : null,
+        kept: now.sold - now.returned,
+        keptBefore: before ? then.sold - then.returned : null,
         isNew: Boolean(before) && !then.sold,
       }))
       .sort((a, b) => (b.profit ?? -Infinity) - (a.profit ?? -Infinity) || b.revenue - a.revenue);
   }
 
-  /** Sales of one product in each of the last thirteen months. */
+  /** Gross profit of one product in each of the last thirteen months. */
   const trend = (name) =>
     months.slice(-13).map((month) => ({
       ...month,
-      revenue: sum(
+      profit: sum(
         lines.filter((r) => key(r.product) === key(name) && r.date >= month.from && r.date <= month.to),
-        (row) => row.total,
+        (row) => row.total - row.cost,
       ),
     }));
 
@@ -273,7 +278,6 @@ export function analyse(shop) {
     return {
       weekdays: weekdays.map(({ days, sales: total }) => ({ days, value: days ? total / days : 0 })),
       hours: hourly(all, recent.openDays),
-      hoursOn: (number) => hourly(weekdays[number].hours, weekdays[number].days),
     };
   }
 

@@ -66,6 +66,14 @@ for (const key of ['cafe', 'flowers', 'clothes']) {
     assert.deepEqual(shop.odd, []);
   });
 
+  test(`${key}: the money of an order belongs to the pieces on the page`, async () => {
+    const shop = await openSample(key);
+    for (const { name, order, cost, unit } of shop.stock.filter((item) => item.order)) {
+      near(order.cost, order.amount * cost, name);
+      if (!['kg', 'l'].includes(unit)) assert.equal(order.amount % 1, 0, `${name}: whole pieces`);
+    }
+  });
+
   test(`${key}: the parts add up to the whole, for every week, month and quarter`, async () => {
     const shop = await openSample(key);
     const add = (list, field) => list.reduce((all, entry) => all + entry[field], 0);

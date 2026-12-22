@@ -1,8 +1,8 @@
 // Sales: do we earn more or less, and why?
 
 import {
-  bridge,
   COLOURS,
+  differences,
   fewColumns,
   hourColumns,
   runningTotal,
@@ -33,12 +33,12 @@ function whyCard(shop, period, before) {
   return card(
     'four',
     same ? 'Gross profit hardly changed' : reasonsTitle(list, total),
-    'From last year’s gross profit to this year’s',
+    `Gross profit was ${money(before.profit, currency)} last year, now ${money(period.profit, currency)}`,
     live((width) =>
-      bridge(
-        { name: 'Last year', note: 'gross profit', value: before.profit },
+      differences(
         list,
-        { name: 'This year', note: 'gross profit', value: period.profit },
+        { name: 'In all', note: 'gross profit', value: total },
+        before.profit * 0.1,
         currency,
         width,
       ),
@@ -81,7 +81,7 @@ function rhythmCard(shop) {
   return card(
     'six',
     `${WEEKDAYS[best]} is the best day`,
-    'Average of the last 12 weeks',
+    'Average of the last 12 weeks, also when another time is chosen',
     make('h3', null, 'Net sales by weekday'),
     live((width) =>
       fewColumns(weekdayColumns(rhythm.weekdays, currency), 'Net sales by weekday', width, 118),
@@ -136,16 +136,20 @@ function numbersTable(shop, kind) {
 export function salesPage(shop, state, refresh) {
   const { currency } = shop.settings;
   const all = shop.periods(state.kind);
+  // The latest columns, or those around an older choice.
+  const end = state.back < SHOWN[state.kind] ? all.length : all.length - state.back + 3;
+  const start = Math.max(0, end - SHOWN[state.kind]);
   const list = all
-    .slice(-Math.max(SHOWN[state.kind], Math.min(state.back + 1, SHOWN[state.kind] * 2)))
+    .slice(start, end)
     .map((period) => ({ period, before: shop.compare(period) }))
     .map(({ period, before }) => ({ period, before: before?.basis === 'last year' ? before : null }));
-  const chosen = list.length - 1 - state.back;
+  const chosen = all.length - 1 - state.back - start;
   const period = all[all.length - 1 - state.back];
   const before = shop.compare(period);
   const usable = before?.basis === 'last year';
   const each = (p) => p.revenue / Math.max(1, p.receipts);
-  const choose = (i, focus) => refresh({ back: list.length - 1 - i }, focus && '.period[aria-pressed=true]');
+  const choose = (i, focus) =>
+    refresh({ back: all.length - 1 - start - i }, focus && '.period[aria-pressed=true]');
   const marginMoved = usable && Math.round((period.margin - before.margin) * 100);
 
   return [
