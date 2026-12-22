@@ -1,0 +1,16 @@
+{
+  "name": "small-shop-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cleans a small shop's Excel file and shows what needs attention, for any kind of shop",
+  "scripts": {
+    "build": "node build.js",
+    "pretest": "npm run build",
+    "test": "node tests/run.js",
+    "format": "prettier --write src tests build.js"
+  },
+  "engines": { "node": ">=18" },
+  "prettier": { "printWidth": 110, "singleQuote": true },
+  "devDependencies": { "esbuild": "^0.25.0", "playwright": "1.63.0", "prettier": "^3.4.0" }
+}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop dashboard</title>
+    <meta name="description" content="One dashboard for any small shop, read straight from an Excel file." />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div>
+        <h1 id="shop-name">Shop dashboard</h1>
+        <p id="shop-date"></p>
+      </div>
+      <div class="tools">
+        <fieldset class="switch" id="samples"><legend class="unseen">Sample shop</legend></fieldset>
+        <label class="button"
+          ><input type="file" id="file" class="unseen" accept=".xlsx" />Open your Excel file</label
+        >
+      </div>
+    </header>
+    <div id="message" role="alert" hidden></div>
+    <main id="dashboard"></main>
+    <footer>
+      <p id="files" hidden>
+        The Excel files of this shop: <a id="before" download>before cleaning</a> and
+        <a id="after" download>after cleaning</a>.
+      </p>
+      <p>
+        Start your own with the <a href="samples/template.xlsx" download>empty template</a>. A file you open
+        stays on your computer.
+      </p>
+      <p>The three shops and all their numbers are invented.</p>
+    </footer>
+    <script src="dashboard.js"></script>
+  </body>
+</html>
