@@ -204,8 +204,8 @@ test('a big day and the usual use give one order, and the larger one counts', ()
     Sales: [
       ['Date', 'Receipt', 'Product', 'Quantity', 'Price'],
       [lastYear(1), 'A', 'Pie', 1, 5],
-      [lastYear(22), 'B', 'Pie', 30, 5],
-      [lastYear(23), 'C', 'Pie', 40, 5],
+      ...Array.from({ length: 15 }, (_, i) => [lastYear(22), `B${i}`, 'Pie', 2, 5]),
+      ...Array.from({ length: 20 }, (_, i) => [lastYear(23), `C${i}`, 'Pie', 2, 5]),
       ...Array.from({ length: 10 }, (_, i) => [day(11 + i), `R${i}`, 'Pie', 1, 5]),
     ],
     Purchases: [

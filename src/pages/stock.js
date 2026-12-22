@@ -1,5 +1,6 @@
 // Stock: what to buy, and what to stop buying.
 
+import { answered } from '../answers.js';
 import { COLOURS, runway } from '../charts.js';
 import { dayMonth, nameOfMonth, shortDate } from '../days.js';
 import { make } from '../dom.js';
@@ -15,7 +16,7 @@ const SHOWN = 10;
 const byNeed = (shop) => {
   const orders = toOrder(shop);
   const rest = shop.stock
-    .filter((item) => !item.order && (item.onHand !== 0 || item.use > 0))
+    .filter((item) => !orders.includes(item) && (item.onHand !== 0 || item.use > 0))
     .sort((a, b) => b.minus - a.minus || a.daysLeft - a.lead - (b.daysLeft - b.lead) || b.value - a.value);
   return [...orders, ...rest];
 };
@@ -23,6 +24,8 @@ const byNeed = (shop) => {
 function advice(item, shop) {
   const { currency, today } = shop.settings;
   if (item.minus) return ['Count it', 'more was used than bought'];
+  const said = item.order && answered(shop, 'order', item.name);
+  if (said) return [`You said: ${said.words}`, dayMonth(said.day)];
   if (!item.order) {
     const worth =
       item.lots.reduce((all, lot) => all + (lot.past ? lot.amount : (lot.tooMuch ?? 0)), 0) * item.cost;
@@ -30,7 +33,7 @@ function advice(item, shop) {
     return ['', ''];
   }
   const { order } = item;
-  const when = order.by <= today ? 'today' : `by ${shortDate(order.by)}`;
+  const when = order.by <= today ? 'now' : `by ${shortDate(order.by)}`;
   const why = order.event
     ? `${order.event.name}, last year ${amount(order.event.lastYear, '')}`
     : `here about ${dayMonth(order.arrives)} · ${money(order.cost, currency)}`;

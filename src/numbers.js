@@ -99,6 +99,7 @@ export function analyse(shop) {
       if (!item?.bought.length) known = false;
       if (!item) continue;
       item.used.set(row.date, (item.used.get(row.date) ?? 0) + amount);
+      item.largest.set(row.date, Math.max(item.largest.get(row.date) ?? 0, amount));
       cost += amount * costAt(part.item, row.date);
     }
     const receipt = `${row.date}|${row.receipt || row.row}`;
@@ -111,8 +112,15 @@ export function analyse(shop) {
 
   for (const item of items.values())
     item.relatives = [...items.values()].filter((other) => family(other.name) === family(item.name));
-  const event = nextEvent(shop.events, first, start);
-  const view = { ...settings, first, start, events: shop.events, event };
+  const event = nextEvent(
+    shop.events,
+    first,
+    start,
+    Math.max(0, ...[...items.values()].map((item) => item.lead)),
+  );
+  const open = { days: new Set(sales.map((row) => row.date)) };
+  open.usual = open.days.size / (known - firstSale + 1);
+  const view = { ...settings, first, start, events: shop.events, event, open };
   const stock = [...items.values()].map((item) => describeItem(item, view));
   const groups = new Map(shop.products.map((p) => [key(p.product), p.group]));
 
@@ -234,26 +242,6 @@ export function analyse(shop) {
       ),
     }));
 
-  /** Goods that were sold out for the whole time, and what they brought in the other time. */
-  function missing(period, before) {
-    return stock
-      .filter((item) => item.emptyDays >= today - period.from + 1)
-      .map((item) => ({
-        name: item.name,
-        revenue: sum(
-          lines.filter(
-            (row) =>
-              row.date >= before.from &&
-              row.date <= before.to &&
-              key(fullName(row.product, row.option)) === key(item.name),
-          ),
-          (row) => row.total,
-        ),
-      }))
-      .filter((item) => item.revenue > 0)
-      .sort((a, b) => b.revenue - a.revenue);
-  }
-
   /** Average sales of each weekday and average receipts of each hour, over the last twelve weeks. */
   function rhythm() {
     const from = lastSale - HOURS_FROM + 1;
@@ -322,7 +310,6 @@ export function analyse(shop) {
     compare,
     products,
     trend,
-    missing,
     rhythm,
     lastDay,
     losses,
@@ -331,5 +318,10 @@ export function analyse(shop) {
     rowsRead: shop.sales.length + shop.purchases.length + shop.waste.length,
     old: realToday() - today,
     items,
+    lines,
+    open,
+    firstSale,
+    recipeOf,
+    fullName,
   };
 }

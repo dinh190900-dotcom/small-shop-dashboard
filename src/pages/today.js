@@ -6,11 +6,12 @@ import { make } from '../dom.js';
 import { lastDayFinding, todoList, toOrder } from '../findings.js';
 import { against, card, link, live, tile, tiles } from '../parts.js';
 import { many, money } from '../words.js';
+import { nextCard } from './next.js';
 import { orderLegend, orderList } from './stock.js';
 
 const LEVELS = { now: 'Now', soon: 'Soon', look: 'Check' };
 
-export function todayPage(shop) {
+export function todayPage(shop, state, refresh) {
   const { currency } = shop.settings;
   const days = shop.lastDay();
   const last = days.at(-1);
@@ -18,7 +19,8 @@ export function todayPage(shop) {
   const month = shop.periods('month').at(-1);
   const before = shop.compare(month);
   const orders = toOrder(shop);
-  const todo = todoList(shop);
+  const next = nextCard(shop, state, refresh);
+  const todo = todoList(shop, next.card);
   const yearAgo = shop.between(last.day - 364, last.day - 364);
   const small = days.length > 2;
   const columns = (narrow) =>
@@ -32,6 +34,31 @@ export function todayPage(shop) {
       strong: i === days.length - 1,
     }));
   return [
+    next.element,
+    card(
+      'five',
+      next.card ? 'Also on the list' : 'The usual list',
+      null,
+      todo.length
+        ? make(
+            'ol',
+            { class: 'todo' },
+            todo.map(({ level, page, title, note }) =>
+              make(
+                'li',
+                null,
+                make('span', { class: `mark ${level}` }, LEVELS[level]),
+                make(
+                  'div',
+                  null,
+                  make('a', { href: `#${page}`, 'data-page': page }, title),
+                  make('span', null, note),
+                ),
+              ),
+            ),
+          )
+        : make('p', null, 'Nothing else is urgent.'),
+    ),
     tiles(
       tile(
         shortDate(last.day),
@@ -59,43 +86,19 @@ export function todayPage(shop) {
             )
           : 'Nothing',
         orders.length
-          ? `${many(orders.length, 'item')}${orders.some((o) => o.order.event) ? `, with ${shop.event.name}` : ''}`
+          ? `${many(orders.length, 'item')}${next.card?.cost ? `, with the ${next.card.about.length > 1 ? next.card.about.length : 'one'} above` : ''}`
           : 'No goods run out soon',
       ),
-    ),
-    card(
-      small ? 'seven' : 'twelve',
-      'To do',
-      null,
-      todo.length
-        ? make(
-            'ol',
-            { class: 'todo' },
-            todo.map(({ level, page, title, note }) =>
-              make(
-                'li',
-                null,
-                make('span', { class: `mark ${level}` }, LEVELS[level]),
-                make(
-                  'div',
-                  null,
-                  make('a', { href: `#${page}`, 'data-page': page }, title),
-                  make('span', null, note),
-                ),
-              ),
-            ),
-          )
-        : make('p', null, 'Nothing urgent today.'),
     ),
     small &&
       card(
         'five',
         found.title,
         `Net sales on each ${found.name}, up to ${dayMonth(last.day)}`,
-        live((width) => fewColumns(columns(width < 400), 'Net sales on this weekday', width, 180)),
+        live((width) => fewColumns(columns(width < 400), 'Net sales on this weekday', width, 230)),
       ),
     card(
-      'twelve',
+      small ? 'seven' : 'twelve',
       orders.length ? 'What to order' : 'What runs out first',
       `How long the goods last. ${orders.length > 4 ? `The first 4 of ${orders.length}.` : ''}`,
       orderLegend(shop),

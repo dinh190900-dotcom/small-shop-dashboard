@@ -34,7 +34,7 @@ function refresh(change = {}, focus = null) {
 
 export function showPage(page) {
   if (!shop) return;
-  refresh({ page });
+  refresh({ page, said: null });
   document.title = `${PAGES[page].name}: ${shop.settings.name}`;
   for (const tab of document.querySelectorAll('#tabs a')) {
     if (tab.dataset.page === page) tab.setAttribute('aria-current', 'page');

@@ -9,7 +9,7 @@ import { readWorkbook } from '../src/xlsx.js';
 const FROM = 75; // days of sales the advice may learn from before it is used
 
 function follow(item, shop) {
-  const { known, events, settings, first } = shop;
+  const { known, events, settings, first, open } = shop;
   const from = first + FROM;
   const keeps = item.bought.filter((r) => r['best before']).map((r) => r['best before'] - r.date);
   const life = keeps.sort((a, b) => a - b)[Math.floor(keeps.length / 2)];
@@ -28,6 +28,7 @@ function follow(item, shop) {
     const seen = describeItem(copy, {
       ...settings,
       first,
+      open,
       today: day - 1,
       start: day,
       events,

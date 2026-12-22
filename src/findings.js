@@ -1,5 +1,6 @@
 // What the numbers say, in words. The rules are fixed, so the same numbers always give the same sentence.
 
+import { answered } from './answers.js';
 import { dayMonth, periodName, plainDate, shortDate } from './days.js';
 import { family } from './stock.js';
 import { amount, many, money, percent } from './words.js';
@@ -88,9 +89,10 @@ export const lasts = (item) => {
   return item.daysLeft < 1 ? 'Under a day' : many(Math.floor(item.daysLeft + 0.01), 'day');
 };
 
+/** Goods to order, without those the owner has already answered about. */
 export const toOrder = (shop) =>
   shop.stock
-    .filter((item) => item.order)
+    .filter((item) => item.order && !answered(shop, 'order', item.name))
     .sort((a, b) => b.order.late - a.order.late || a.daysLeft - a.lead - (b.daysLeft - b.lead));
 
 export const leftOver = (shop) =>
@@ -130,7 +132,7 @@ export function resting(shop, kind) {
 const andMore = (list) => (list.length > 1 ? ` and ${list.length - 1} more` : '');
 
 /** The few things that cannot wait. Each kind of trouble gets one line, the most urgent first. */
-export function todoList(shop) {
+export function todoList(shop, card = null) {
   const { settings, stock } = shop;
   const { currency, today } = settings;
   const list = [];
@@ -147,7 +149,8 @@ export function todoList(shop) {
   if (minus.length)
     add('now', 'stock', `Count ${minus[0].name}${andMore(minus)}`, 'More was used than bought');
 
-  const orders = toOrder(shop);
+  // What the main card already says is not said again.
+  const orders = toOrder(shop).filter((item) => !card?.about.includes(item.name));
   if (orders.length) {
     const [item] = orders;
     const why = item.onHand <= 0 ? 'Sold out' : `${lasts(item)} left, ${many(item.lead, 'day')} to deliver`;
@@ -166,14 +169,8 @@ export function todoList(shop) {
   const before = shop.compare(month);
   const lost = before && share(month.profit, before.profit);
   if (before?.basis === 'last year' && lost < -0.1 && judge(month, before) !== 'same') {
-    const gone = shop.missing(month, before);
-    const note = gone.length
-      ? `${gone[0].name}${andMore(gone)} sold out all month, ${money(
-          sum(gone, (g) => g.revenue),
-          currency,
-        )} of sales last year`
-      : `${money(before.profit - month.profit, currency)} less gross profit so far this month`;
-    add('now', 'sales', `Sales are ${percent(-share(month.revenue, before.revenue))} below last year`, note);
+    const note = `${money(before.profit - month.profit, currency)} less gross profit so far this month`;
+    add('look', 'sales', `Sales are ${percent(-share(month.revenue, before.revenue))} below last year`, note);
   }
 
   const soon = left.filter(({ lot }) => !lot.past);
@@ -184,10 +181,13 @@ export function todoList(shop) {
     add('soon', 'stock', `Use up ${item.name} ${when}${andMore(soon)}`, note);
   }
 
-  const rises = dearer(shop);
+  const rises = dearer(shop).filter((rise) => !card?.about.includes(rise.name));
   if (rises.length) {
     const [rise] = rises;
-    const note = `${percent(rise.share)} more since ${dayMonth(rise.since)}, about ${money(rise.inFourWeeks, currency)} every four weeks`;
+    const note =
+      rise.bills > 1
+        ? `${percent(rise.share)} more since ${dayMonth(rise.since)}, about ${money(rise.inFourWeeks, currency)} every four weeks`
+        : `${percent(rise.share)} more on one bill, ${dayMonth(rise.since)}. Is that the new price?`;
     add('look', 'stock', `${rise.name} cost more${andMore(rises)}`, note);
   }
 

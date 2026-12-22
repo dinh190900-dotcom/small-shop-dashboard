@@ -9,6 +9,8 @@ const ORDER_FOR = 14; // an order should last two weeks, or as long as the goods
 const SAFETY = 1.28; // enough for nine out of ten busy spells
 const EVENT_DAYS = 5; // the rush before a big day says nothing about a usual week
 
+const PACE_DAYS = 42; // six weeks beside the same six weeks last year
+
 const NOTHING = 1e-6;
 const sum = (list, value) => list.reduce((total, entry) => total + value(entry), 0);
 const key = (text) => text.toLowerCase();
@@ -33,6 +35,7 @@ export function collectItems(shop) {
         lead: 1,
         bought: [],
         used: new Map(),
+        largest: new Map(), // the largest single sale of each day
         wasted: [],
         counts: [],
       });
@@ -140,10 +143,10 @@ function seasonAhead(relatives, first, today, lead, events) {
   return clamp(daily(then + lead, then + lead + ORDER_FOR - 1).daily / before.daily, 0.3, 1);
 }
 
-/** The next big day within a month, together with the same day a year ago. */
-export function nextEvent(events, first, start) {
+/** The next big day within a month, or within the longest time to deliver, together with the same day a year ago. */
+export function nextEvent(events, first, start, longest = 0) {
   const coming = events
-    .filter((e) => e.date >= start && e.date - start < 30)
+    .filter((e) => e.date >= start && e.date - start < Math.max(30, longest + 7))
     .sort((a, b) => a.date - b.date)[0];
   if (!coming) return null;
   const last = events.find(
@@ -156,26 +159,137 @@ export function nextEvent(events, first, start) {
 
 /** Goes through the days up to the big day, using the lots while they keep. Gives what is missing. */
 function eventNeed(item, lots, event, start) {
-  const lastYear = usedBetween(item, event.lastDate - event.days + 1, event.lastDate);
+  const from = event.lastDate - event.days + 1;
+  const all = usedBetween(item, from, event.lastDate);
+  const single = oneSale(item, from, event.lastDate, all);
+  let without = single;
   const left = lots.map((lot) => ({ ...lot }));
-  let short = 0;
+  let [short, runsOut] = [0, null];
   for (let i = Math.max(0, event.date - event.days + 1 - start); start + i <= event.date; i++) {
     const day = start + i;
-    let need = Math.max(0, item.used.get(event.lastDate - (event.date - day)) ?? 0);
+    const then = event.lastDate - (event.date - day);
+    let need = Math.max(0, item.used.get(then) ?? 0);
+    if (without && item.largest.get(then) === without) [need, without] = [need - without, 0];
     for (const lot of left) {
       if (lot.bestBefore && lot.bestBefore < day) continue;
       const taken = Math.min(lot.amount, need);
       lot.amount -= taken;
       need -= taken;
     }
+    if (need > NOTHING) runsOut ??= day;
     short += need;
   }
-  return { lastYear, short };
+  return { lastYear: all - single, single, short, runsOut };
+}
+
+/** The size of a pack: every amount bought so far can be divided by it. Weighed goods have none. */
+export function packOf(item) {
+  const steps = item.bought.map((row) => Math.round(row.amount * 10)).filter((steps) => steps > 0);
+  const divide = (a, b) => (b ? divide(b, a % b) : a);
+  if (steps.length < 5) return null;
+  const pack = steps.reduce(divide);
+  return pack >= middle(steps) / 10 ? pack / 10 : null;
+}
+
+/** Was the shop open last year in these days? Closed weeks are no lack of customers. */
+function wasOpen(open, from, to, first) {
+  if (from - 364 < first) return false;
+  let days = 0;
+  for (let day = from - 364; day <= to - 364; day++) if (open.days.has(day)) days++;
+  return days >= open.usual * (to - from + 1) * 0.8;
+}
+
+/** Sales this year and last year on the days the shop was open in both. */
+function bothYears(items, from, to, { open, first }) {
+  const found = { now: 0, then: 0, days: 0 };
+  for (let day = Math.max(from, first + 364); day <= to; day++) {
+    if (!open.days.has(day) || !open.days.has(day - 364)) continue;
+    found.days++;
+    found.now += sum(items, (item) => item.used.get(day) ?? 0);
+    found.then += sum(items, (item) => item.used.get(day - 364) ?? 0);
+  }
+  return found;
+}
+
+/** One sale that was more than a quarter of all, and far larger than usual: that customer may not come back,
+ * so it is left out and said. A shop that types in one row a day has no such sale. */
+function oneSale(item, from, to, total) {
+  let most = 0;
+  for (let day = from; day <= to; day++) most = Math.max(most, item.largest?.get(day) ?? 0);
+  const usual = middle([...(item.largest?.values() ?? [])].filter((amount) => amount > 0)) ?? 0;
+  return most > 5 && most > total / 4 && most > 5 * usual ? most : 0;
+}
+
+/** The usual number of days between two deliveries of an item. */
+export function usualGap(item, today) {
+  const days = [...new Set(item.bought.map((row) => row.date))].filter((day) => day <= today).slice(-7);
+  return days.length > 3 ? middle(days.slice(1).map((day, i) => day - days[i])) : null;
+}
+
+/** Days on which at least half of the sizes and colours of one kind came in. */
+function familyDeliveries(relatives, today) {
+  const came = new Map();
+  for (const item of relatives)
+    for (const day of new Set(item.bought.map((row) => row.date)))
+      if (day <= today) came.set(day, (came.get(day) ?? 0) + 1);
+  return [...came]
+    .filter(([, number]) => number >= relatives.length / 2)
+    .map(([day]) => day)
+    .sort((a, b) => a - b);
+}
+
+/** A size that sells, but was not in the last deliveries while the other sizes were.
+ * Stays silent when the whole kind sells less, because then its season may simply be over. */
+function leftOff(item, facts, view) {
+  const { today, start, first, open } = view;
+  const relatives = item.relatives ?? [item];
+  const others = relatives.filter((r) => r !== item);
+  const days = familyDeliveries(relatives, today);
+  const own = item.bought.filter((row) => row.date <= today).at(-1)?.date ?? 0;
+  const missed = days.filter((day) => day > own);
+  if (relatives.length < 3 || !missed.length || today - missed.at(-1) > 60) return null;
+  if (facts.use * RECENT < 4 || facts.daysLeft >= item.lead + 3) return null;
+  const sold = (from, to) => sum(others, (r) => usedBetween(r, from, to));
+  const lately = sold(today - RECENT + 1, today);
+  if (lately < 8 || lately < sold(today - 2 * RECENT + 1, today - RECENT) / 2) return null;
+  const gaps = days.slice(1).map((day, i) => day - days[i]);
+  const gap = clamp(middle(gaps.slice(-6)) ?? ORDER_FOR, ORDER_FOR, 42);
+  const [from, to] = [start + item.lead, start + item.lead + gap - 1];
+  const plan = { missed, gap, from, to, pack: packOf(item) ?? 1, lastYear: null, single: 0 };
+  if (!wasOpen(open, from, to, first)) {
+    // Without last year the season is unknown, so the order is for a short time.
+    const days = Math.min(gap, ORDER_FOR);
+    return { ...plan, gap: days, to: from + days - 1, expected: Math.round(facts.use * days) };
+  }
+
+  // Last year's sales in the weeks the order is for, at the pace of this year. The other sizes show how the
+  // whole kind sells; the size itself, up to the day it ran out, may have slowed down more. The lower one counts.
+  const all = usedBetween(item, from - 364, to - 364);
+  const single = oneSale(item, from - 364, to - 364, all);
+  const lastYear = all - single;
+  let end = own;
+  while (end < today && (facts.levels.get(end) ?? 0) > NOTHING) end++;
+  const sisters = bothYears(others, today - PACE_DAYS + 1, today, view);
+  const itself = bothYears([item], end - PACE_DAYS + 1, end, view);
+  // A few sales say nothing about the pace.
+  const paceOf = ({ now, then, days: open }, enough) =>
+    open < RECENT / 2 || then < enough ? 1 : Math.min(1, now / then);
+  const slower = paceOf(itself, 10) < paceOf(sisters, 30);
+  const pace = Math.min(paceOf(itself, 10), paceOf(sisters, 30));
+  return {
+    ...plan,
+    lastYear,
+    single,
+    pace,
+    slower,
+    beside: slower ? itself : sisters,
+    expected: Math.round(lastYear * pace),
+  };
 }
 
 /** One amount per item: the larger of a usual order and what the big day needs. */
 function orderFor(item, facts, { today, start, event }) {
-  const { use, spread, sellable, daysLeft, keeps, season, lots } = facts;
+  const { use, spread, sellable, daysLeft, keeps, season, lots, forgotten } = facts;
   const wait = item.lead + 1;
   const safe = (daily) => daily * wait + SAFETY * spread * Math.sqrt(wait);
   let usual = 0;
@@ -183,18 +297,32 @@ function orderFor(item, facts, { today, start, event }) {
     const enough = use * season * Math.min(ORDER_FOR + item.lead, keeps ?? Infinity);
     usual = Math.max(0, Math.max(safe(use * season), enough) - sellable);
   }
-  const big = event && start + item.lead <= event.date ? eventNeed(item, lots, event, start) : null;
+  // Nobody orders for a big day long before it is needed.
+  const near = event && start + item.lead <= event.date && event.date - start <= item.lead + 7;
+  const big = near && !forgotten ? eventNeed(item, lots, event, start) : null;
   // Rounded here, so that the money belongs to the pieces on the page.
-  const amount = roundUp(Math.max(usual, big?.short ?? 0), item.unit);
+  const pack = packOf(item) ?? (forgotten ? 1 : 0);
+  let amount = roundUp(Math.max(usual, big?.short ?? 0), item.unit);
+  // Rounded down where goods must sell within a season, up where a big day would run short.
+  if (forgotten && forgotten.expected < pack / 2) return null; // the season is over
+  if (forgotten) amount = Math.max(1, Math.floor(forgotten.expected / pack)) * pack;
+  else if (pack && amount) {
+    const packs = big?.short >= usual ? Math.ceil(amount / pack - 1e-6) : Math.round(amount / pack);
+    amount = Math.max(1, packs) * pack;
+  }
   if (amount < (Number.isInteger(item.bought[0]?.amount) ? 0.5 : 0.05)) return null;
-  const forEvent = big && big.short >= usual;
+  const forEvent = Boolean(big) && big.short >= usual;
+  // The day of the order: goods must be here before they run out, and before a big day that takes more.
+  const usualBy = today + Math.floor(daysLeft - item.lead);
+  const by = Math.max(today, Math.min(usualBy, (big?.runsOut ?? Infinity) - item.lead));
   return {
     amount,
     cost: amount * facts.cost,
     late: daysLeft < item.lead,
-    by: today + Math.max(0, Math.floor(daysLeft - item.lead)),
-    arrives: today + Math.max(0, Math.floor(daysLeft - item.lead)) + item.lead,
-    event: big?.short > 0.5 ? { name: event.name, lastYear: big.lastYear, days: event.days } : null,
+    by,
+    arrives: Math.max(start, by) + item.lead,
+    // decides: the big day needs more than a usual order
+    event: big?.short > 0.5 ? { ...big, name: event.name, days: event.days, decides: forEvent } : null,
     parts: Boolean(forEvent && keeps && keeps < event.date - start),
   };
 }
@@ -226,7 +354,8 @@ function priceRise(item, today, limit, use) {
     if (price(row) < (was + now) / 2) break;
     since = row.date;
   }
-  return { now, was, since, share: now / was - 1, inFourWeeks: (now - was) * use * RECENT };
+  const bills = new Set(priced.filter((r) => r.date >= since).map((r) => r.date)).size;
+  return { now, was, since, bills, share: now / was - 1, inFourWeeks: (now - was) * use * RECENT };
 }
 
 /** Everything the pages need to know about one item. */
@@ -266,7 +395,8 @@ export function describeItem(item, view) {
   let emptyDays = 0;
   while (today - emptyDays >= first && (levels.get(today - emptyDays) ?? 0) <= NOTHING) emptyDays++;
 
-  const facts = { use, spread: usual.spread, sellable, daysLeft, keeps, season, lots: good, cost };
+  const forgotten = leftOff(item, { use, daysLeft, levels }, view);
+  const facts = { forgotten, use, spread: usual.spread, sellable, daysLeft, keeps, season, lots: good, cost };
   return {
     name: item.name,
     unit: item.unit,
@@ -281,6 +411,9 @@ export function describeItem(item, view) {
     value: Math.max(0, onHand) * cost,
     lots,
     soon: lots.filter((lot) => lot.bestBefore && lot.bestBefore - today <= warnDays),
+    forgotten,
+    pack: packOf(item),
+    keeps,
     order: minus ? null : orderFor(item, facts, view),
     resting: resting(item, onHand, use, quiet, view),
     quiet,

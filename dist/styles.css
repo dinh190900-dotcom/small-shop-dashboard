@@ -437,6 +437,121 @@ svg .dot {
   margin-right: 6px;
   border-radius: 2px;
 }
+.next {
+  padding: 18px 20px 16px;
+  border-color: #bcd3c5;
+}
+.next > p:not(.eyebrow) {
+  max-width: 68ch;
+}
+.eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+  color: var(--deep);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.eyebrow span {
+  color: var(--soft);
+  font-weight: 400;
+}
+.next h2 {
+  margin: 2px 0 6px;
+  font-size: 1.25rem;
+}
+.bet {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px 20px;
+  margin: 14px 0;
+  padding: 10px 0 12px;
+  border-block: 1px solid var(--line);
+}
+.bet dt,
+.bet span,
+.ask span {
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+.bet b {
+  display: block;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+.ask {
+  font-weight: 600;
+}
+.ask span {
+  font-weight: 400;
+}
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.answers .more {
+  min-height: 36px;
+  font-weight: 500;
+}
+.answers .more:hover {
+  border-color: var(--green);
+  background: #f3f7f4;
+}
+.next .later {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+}
+.sums {
+  margin-top: 12px;
+}
+.sums summary {
+  color: var(--deep);
+}
+.sums div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px minmax(0, 2.2fr);
+  gap: 2px 14px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.sums dd {
+  display: contents;
+}
+.sums dl {
+  margin: 8px 0;
+}
+.sums dd b {
+  text-align: right;
+}
+.sums dd span {
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+.answered {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #eef4f0;
+}
+.given li {
+  padding: 4px 0;
+}
+.said {
+  outline: 0;
+}
+.undo {
+  padding: 0;
+  border: 0;
+  color: var(--deep);
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 .todo li {
   display: grid;
   grid-template-columns: 58px minmax(0, 1fr);
@@ -740,10 +855,6 @@ footer h3 {
   color: var(--ink);
 }
 @media screen and (max-width: 960px) {
-  .today .card:nth-child(3),
-  .today .card:nth-child(5) {
-    order: 1;
-  }
   .four,
   .five,
   .six,
@@ -815,6 +926,12 @@ footer h3 {
   .picker select {
     flex: 1 1 120px;
     min-width: 0;
+  }
+  .sums div {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .sums dd span {
+    grid-column: 1 / -1;
   }
   .runway li {
     grid-template-columns: minmax(0, 1fr) 64px 84px;
@@ -892,6 +1009,7 @@ footer h3 {
   .picker,
   .more,
   .go,
+  .sums,
   footer p {
     display: none;
   }

@@ -32,12 +32,13 @@ const ENDS = {
   pack: 'packs',
 };
 
-/** Whole pieces, or a tenth of a kilo. */
+/** Everything is counted in whole pieces, except what is weighed or measured. */
+export const weighed = (unit) => /^(kg|g|mg|lb|oz|l|dl|cl|ml|m|cm)$/i.test(unit ?? '');
 export const roundUp = (value, unit) =>
-  ENDS[unit] ? Math.ceil(value - 0.05) : Math.ceil(value * 10 - 0.01) / 10;
+  weighed(unit) ? Math.ceil(value * 10 - 0.01) / 10 : Math.ceil(value - 0.05);
 
 export function amount(value, unit) {
-  const rounded = ENDS[unit] ? Math.round(value) : Number(value.toFixed(Math.abs(value) < 10 ? 1 : 0));
+  const rounded = weighed(unit) ? Number(value.toFixed(Math.abs(value) < 10 ? 1 : 0)) : Math.round(value);
   const number = rounded === 0 && value > 0.004 ? 'less than 1' : rounded.toLocaleString('en-GB');
   return `${number} ${rounded === 1 || number === 'less than 1' ? unit : (ENDS[unit] ?? unit)}`.trim();
 }
@@ -55,3 +56,6 @@ export function ticks(top, parts = 4) {
   while (list.at(-1) < top) list.push(list.at(-1) + step);
   return list;
 }
+
+/** 1,200 or 1.5, without a unit. */
+export const number = (value) => value.toLocaleString('en-GB', { maximumFractionDigits: 1 });

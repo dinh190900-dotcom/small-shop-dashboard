@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 
 const jobs = [
   ['python3', ['tests/test_clean.py']],
-  [process.execPath, ['--test', 'tests/numbers.test.js', 'tests/page.test.js']],
+  [process.execPath, ['--test', 'tests/numbers.test.js', 'tests/advice.test.js', 'tests/page.test.js']],
 ];
 const codes = await Promise.all(
   jobs.map(
