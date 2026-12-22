@@ -59,8 +59,17 @@ def totals(key):
             if rest <= 1e-6:
                 break
     receipts = {(r["Date"], r["Receipt"]) for r in sales if r["Quantity"] > 0}
-    christmas = {item: sum(used[item, date(2025, 12, 24) - timedelta(n)] for n in range(5)) for item in deliveries}
-    return {"months": months, "stock": left, "lots": soon, "receipts": len(receipts), "christmas": christmas, "today": today.isoformat(),
+    christmas = {item: sum(used[item, date(2025, 12, 24) - timedelta(n)] for n in range(4)) for item in deliveries}
+    # The month so far beside the same dates a year ago: net sales, cost of goods and receipts.
+    month = {}
+    for year in (today.year, today.year - 1):
+        part = [r for r in sales if date(year, today.month, 1) <= r["Date"].date() <= today.replace(year=year)]
+        cost = sum(amount * r["Quantity"] * cost_on(item, r["Date"].date()) for r in part
+                   for item, amount in recipes.get(r["Product"]) or [(r["Product"] + (f", {r['Option']}" if r["Option"] else ""), 1)])
+        revenue = sum(r["Total"] for r in part)
+        month["now" if year == today.year else "before"] = {
+            "revenue": revenue, "profit": revenue - cost, "receipts": len({(r["Date"], r["Receipt"]) for r in part if r["Quantity"] > 0})}
+    return {"month": month, "months": months, "stock": left, "lots": soon, "receipts": len(receipts), "christmas": christmas, "today": today.isoformat(),
             "asked": len(rows(book, "Questions"))}
 
 

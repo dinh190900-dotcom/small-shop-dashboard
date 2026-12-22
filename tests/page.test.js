@@ -18,46 +18,90 @@ async function open(t, hash = '', width = 1280) {
     assert.deepEqual(errors, []);
   });
   await page.goto(PAGE + hash);
-  await page.waitForSelector('#stock');
+  await page.waitForSelector('#dashboard .card');
   return page;
 }
 const name = (page) => page.locator('#shop-name').textContent();
+const PAGES = ['today', 'sales', 'products', 'stock'];
 
-test('the page opens from a folder and changes between the shops', async (t) => {
+test('the page opens from a folder, changes shop, and keeps the chosen dashboard', async (t) => {
   const page = await open(t);
   assert.equal(await name(page), 'Catnap Coffee');
-  await page.getByLabel('Flower shop').check();
-  await page.waitForFunction(() => document.getElementById('shop-name').textContent === 'Stem & Ribbon');
-  assert.ok(await page.getByText('Buy for Christmas').isVisible());
-  await page.getByLabel('Clothes shop').check();
+  await page.getByRole('link', { name: 'Stock', exact: true }).click();
+  await page.getByLabel('Sample shop').selectOption('clothes');
   await page.waitForFunction(() => document.getElementById('shop-name').textContent === 'Plain Thread');
-  assert.ok(await page.getByText('Sizes on the rail').isVisible());
-  assert.equal(await page.locator('#losses').count(), 0, 'nothing is thrown away here, so the part is gone');
-  assert.equal(await page.getByRole('columnheader', { name: 'Best before' }).count(), 0);
+  assert.equal(await page.locator('#tabs [aria-current]').textContent(), 'Stock');
+  assert.ok(await page.getByText('2 sizes sold out').isVisible());
+  assert.equal(
+    await page.getByText('Thrown away').count(),
+    0,
+    'nothing is thrown away here, so the part is gone',
+  );
+  await page.goBack();
+  await page.waitForFunction(() => document.getElementById('shop-name').textContent === 'Catnap Coffee');
+});
+
+test('a fall in sales leads from today to the product behind it', async (t) => {
+  const page = await open(t, '#clothes');
+  await page.getByRole('link', { name: 'Sales are 18% below last year' }).click();
+  await page.getByRole('heading', { name: 'Fewer customers made the difference' }).waitFor();
+  await page.getByRole('link', { name: 'See which products' }).click();
+  await page.getByRole('heading', { name: 'Wool jumper lost the most gross profit' }).waitFor();
+  assert.ok(await page.getByText('sold out for 37 days').isVisible());
+});
+
+test('every item has the same order amount on both pages', async (t) => {
+  for (const key of ['cafe', 'flowers', 'clothes']) {
+    const page = await open(t, `#${key}`);
+    const orders = () =>
+      page
+        .locator('.runway li')
+        .evaluateAll((rows) =>
+          rows
+            .map((row) => [
+              row.querySelector('.name b').textContent,
+              row.querySelector('.advice b').textContent,
+            ])
+            .filter(([, what]) => what.startsWith('Order')),
+        );
+    const short = await orders();
+    await page.getByRole('link', { name: 'Stock', exact: true }).click();
+    const all = await orders();
+    assert.ok(all.length >= 2);
+    assert.deepEqual(short, all.slice(0, short.length));
+    assert.equal(new Set(all.map(([item]) => item)).size, all.length);
+  }
 });
 
 test('a column of the chart chooses the time, by mouse and by keyboard', async (t) => {
-  const page = await open(t);
-  await page.locator('.period').first().click();
-  assert.equal(await page.locator('#money h3').textContent(), 'Oct 2025');
-  await page.locator('.period').nth(2).focus();
+  const page = await open(t, '#cafe/sales');
+  const title = page.locator('.head h2');
+  await page.locator('.period').nth(5).click();
+  assert.equal(await title.textContent(), 'Net sales in May 2026');
+  await page.locator('.period').nth(10).focus();
   await page.keyboard.press('Enter');
-  assert.equal(await page.locator('#money h3').textContent(), 'Dec 2025');
-  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-pressed')), 'true');
-  await page.getByLabel('Quarters').check();
-  assert.match(await page.locator('#money h3').textContent(), /^Q4 2026, up to 20 Dec/);
-  assert.equal(await page.locator('.period').count(), 5);
+  assert.match(await title.textContent(), /^Oct 2026/);
+  await page.waitForFunction(() => document.activeElement.getAttribute('aria-pressed') === 'true');
+  await page.getByRole('link', { name: 'Products', exact: true }).click();
+  assert.equal(
+    await page.getByLabel('Which one').evaluate((s) => s.selectedOptions[0].textContent),
+    'Oct 2026',
+  );
+  await page.getByLabel('Quarter', { exact: true }).check();
+  assert.match(await page.locator('.head .soft').textContent(), /^1 Oct to 20 Dec 2026/);
 });
 
 test('bars are as long as the numbers say', async (t) => {
-  const page = await open(t, '#clothes');
+  const page = await open(t, '#clothes/products');
   const bars = await page
-    .locator('#sells tbody tr')
+    .locator('.goods li')
     .evaluateAll((rows) =>
-      rows.map((row) => [
-        row.querySelector('i').getBoundingClientRect().width,
-        Number(row.querySelector('b').textContent.replace(/[^\d]/g, '')),
-      ]),
+      rows
+        .slice(0, 6)
+        .map((row) => [
+          row.querySelectorAll('.bar path')[1].getBBox().width,
+          Number(row.querySelector('b').textContent.replace(/[^\d]/g, '')),
+        ]),
     );
   const [[width, money]] = bars;
   for (const [w, m] of bars) assert.ok(Math.abs(w / width - m / money) < 0.02, `${w} for ${m}`);
@@ -67,7 +111,10 @@ test('an owner’s own file opens, and a wrong one is explained', async (t) => {
   const page = await open(t);
   await page.setInputFiles('#file', 'samples/template.xlsx');
   await page.waitForFunction(() => document.getElementById('shop-name').textContent === 'Your shop');
-  assert.equal(await page.locator('#samples input:checked').count(), 0);
+  assert.equal(await page.locator('#sample').inputValue(), '');
+  for (const tab of ['Sales', 'Products', 'Stock', 'Today'])
+    await page.getByRole('link', { name: tab, exact: true }).click();
+  assert.equal(await name(page), 'Your shop');
   await page.setInputFiles('#file', 'samples/cafe-before.xlsx');
   await page.waitForSelector('#message:not([hidden])');
   assert.match(await page.locator('#message').textContent(), /needs a sheet named “Sales”/);
@@ -116,18 +163,22 @@ test('the page sends nothing anywhere', async (t) => {
 
 for (const key of ['cafe', 'flowers', 'clothes']) {
   test(`${key}: fits every width, also with larger text`, async (t) => {
-    const page = await open(t, `#${key}`);
-    for (const width of [320, 360, 390, 430, 600, 768, 880, 1024, 1280, 1920]) {
-      for (const size of width < 500 ? ['', '24px'] : ['']) {
-        await page.setViewportSize({ width, height: 800 });
-        await page.evaluate((s) => (document.documentElement.style.fontSize = s), size);
-        await page.waitForTimeout(60);
-        const wide = await page.evaluate(
-          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        );
-        assert.ok(wide <= 0, `${width}px ${size}: ${wide}px too wide`);
-      }
-    }
+    await Promise.all(
+      PAGES.map(async (tab) => {
+        const page = await open(t, `#${key}/${tab}`);
+        for (const width of [320, 390, 600, 768, 961, 1280, 1920]) {
+          for (const size of width < 500 ? ['', '24px'] : ['']) {
+            await page.setViewportSize({ width, height: 800 });
+            await page.evaluate((s) => (document.documentElement.style.fontSize = s), size);
+            await page.waitForTimeout(60);
+            const wide = await page.evaluate(
+              () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            );
+            assert.ok(wide <= 0, `${tab} ${width}px ${size}: ${wide}px too wide`);
+          }
+        }
+      }),
+    );
   });
 }
 

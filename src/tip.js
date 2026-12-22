@@ -13,15 +13,17 @@ export function addTip(element, title, lines) {
   const show = () => {
     box.replaceChildren(
       make('p', { class: 'tip-title' }, title),
-      ...lines.map(([strong, soft, colour]) =>
-        make(
-          'p',
-          null,
-          colour && make('i', { style: `background:${colour}` }),
-          make('b', null, strong),
-          ` ${soft}`,
+      ...lines
+        .filter(Boolean)
+        .map(([strong, soft, colour]) =>
+          make(
+            'p',
+            null,
+            colour && make('i', { style: `background:${colour}` }),
+            make('b', null, strong),
+            ` ${soft}`,
+          ),
         ),
-      ),
     );
     box.hidden = false;
     const mark = element.getBoundingClientRect();

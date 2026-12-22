@@ -1,19 +1,12 @@
-// All the sums of the dashboard. Nothing in here knows what kind of shop it is, and nothing here draws.
+// The sums about sales, and the shop as a whole. Nothing here knows what kind of shop it is or draws anything.
 
 import { periodOf, realToday, weekday, yearBefore } from './days.js';
+import { collectItems, costOn, describeItem, family, middle, nextEvent } from './stock.js';
 
-const RECENT = 28; // days used to work out the usual daily use
-const LOOK_BACK = 90; // for goods that have been sold out for a while
-const ORDER_FOR = 14; // an order should last two weeks, or as long as the goods keep
-
+const HOURS_FROM = 84; // busy hours come from the last twelve weeks
 const sum = (list, value) => list.reduce((total, entry) => total + value(entry), 0);
 const key = (text) => text.toLowerCase();
 export const fullName = (product, option) => (option ? `${product}, ${option}` : product);
-
-function middle(values) {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted.length ? sorted[Math.floor(sorted.length / 2)] : null;
-}
 
 /** What one sold product takes from stock. Without a recipe, the product itself is the item in stock. */
 function makeRecipes(shop) {
@@ -26,213 +19,6 @@ function makeRecipes(shop) {
   return (product, option) => {
     const name = key(fullName(product, option));
     return recipes.get(name) ?? recipes.get(key(product)) ?? [{ item: name, amount: 1 }];
-  };
-}
-
-function collectItems(shop) {
-  const items = new Map();
-  const add = (name) => {
-    if (!items.has(key(name))) {
-      items.set(key(name), {
-        name,
-        unit: '',
-        supplier: '',
-        lead: 1,
-        bought: [],
-        used: new Map(),
-        wasted: [],
-        counts: [],
-      });
-    }
-    return items.get(key(name));
-  };
-  for (const row of shop.items) {
-    Object.assign(add(row.item), {
-      unit: row.unit,
-      supplier: row.supplier,
-      lead: row['days to deliver'] ?? 1,
-    });
-  }
-  for (const row of shop.purchases) add(row.item).bought.push(row);
-  for (const item of items.values()) item.bought.sort((a, b) => a.date - b.date);
-  for (const row of shop.waste) add(row.item).wasted.push(row);
-  for (const row of shop.counts) add(row.item).counts.push(row);
-  return items;
-}
-
-/** The price of one unit on a day: what the last delivery before it cost. */
-function costOn(item, day) {
-  let cost = item.bought[0] ? item.bought[0].cost / item.bought[0].amount : 0;
-  for (const row of item.bought) {
-    if (row.date > day) break;
-    if (row.amount) cost = row.cost / row.amount;
-  }
-  return cost;
-}
-
-/** Stock at the end of each day. A stock count replaces everything worked out before it. */
-function followStock(item, first, today) {
-  const change = new Map();
-  const add = (day, amount) => change.set(day, (change.get(day) ?? 0) + amount);
-  for (const row of item.bought) add(row.date, row.amount);
-  for (const row of item.wasted) add(row.date, -row.amount);
-  for (const [day, amount] of item.used) add(day, -amount);
-  const counted = new Map(item.counts.map((row) => [row.date, row.counted]));
-  const levels = new Map();
-  let level = 0;
-  for (let day = first; day <= today; day++) {
-    level = counted.get(day) ?? level + (change.get(day) ?? 0);
-    levels.set(day, level);
-  }
-  return levels;
-}
-
-/** Old goods are used first, so what is left belongs to the newest deliveries. */
-function remainingLots(item, onHand, today) {
-  const lots = [];
-  let left = onHand;
-  for (const row of [...item.bought].reverse()) {
-    if (left <= 1e-6) break;
-    if (row.date > today) continue;
-    const amount = Math.min(left, row.amount);
-    lots.unshift({ amount, bought: row.date, bestBefore: row['best before'], cost: row.cost / row.amount });
-    left -= amount;
-  }
-  return lots;
-}
-
-const usedBetween = (item, from, to) => {
-  let total = 0;
-  for (let day = from; day <= to; day++) total += item.used.get(day) ?? 0;
-  return total;
-};
-
-/** Usual use in a day. Days without stock say nothing about what people wanted, so they are left out. */
-function usualUse(item, levels, first, today) {
-  let days = 0;
-  let used = 0;
-  const from = Math.max(first, today - LOOK_BACK);
-  for (let day = today; day >= from && days < RECENT; day--) {
-    const amount = item.used.get(day) ?? 0;
-    if (amount <= 0 && (levels.get(day - 1) ?? 0) <= 1e-6) continue;
-    days++;
-    used += amount;
-  }
-  return days ? Math.max(0, used / days) : 0;
-}
-
-/** Tulips in summer are not "sold out". Last year's sales in the coming weeks tell the difference. */
-function seasonLimit(item, first, today) {
-  const start = yearBefore(today);
-  return first <= start ? usedBetween(item, start, start + RECENT - 1) / RECENT : Infinity;
-}
-
-/** One lost sale in a month is no reason to order. */
-const usedInWeeks = (use) => use * RECENT > 1.5;
-
-function describeItem(item, first, settings) {
-  const { today, warnDays, slowDays } = settings;
-  const levels = followStock(item, first, today);
-  const exact = levels.get(today) ?? 0;
-  const onHand = Math.abs(exact) < 1e-6 ? 0 : exact;
-  const lots = remainingLots(item, onHand, today);
-  const cost = costOn(item, today);
-  const usual = usualUse(item, levels, first, today);
-  const use = onHand <= 0 ? Math.max(0, Math.min(usual, seasonLimit(item, first, today))) : usual;
-  const daysLeft = onHand <= 0 ? 0 : use > 0 ? onHand / use : Infinity;
-  const keeps = middle(
-    item.bought.filter((row) => row['best before']).map((row) => row['best before'] - row.date),
-  );
-
-  let spoken = 0; // sold from older lots first
-  const dated = lots
-    .filter((lot) => lot.bestBefore)
-    .sort((a, b) => a.bestBefore - b.bestBefore)
-    .map((lot) => {
-      const past = lot.bestBefore < today;
-      const canUse = past ? 0 : Math.max(0, use * (lot.bestBefore - today + 1) - spoken);
-      spoken += past ? 0 : Math.min(lot.amount, canUse);
-      return { ...lot, past, tooMuch: Math.max(0, lot.amount - canUse) };
-    });
-
-  const orderDays = Math.min(ORDER_FOR + item.lead, keeps ?? Infinity);
-  const needsOrder = usedInWeeks(use) && daysLeft < item.lead + 2;
-  const lastUsed = Math.max(
-    -Infinity,
-    ...[...item.used].filter(([day, amount]) => amount > 0 && day <= today).map(([day]) => day),
-  );
-  const firstBought = item.bought[0]?.date ?? today;
-  const quiet = today - Math.max(lastUsed, firstBought);
-  return {
-    name: item.name,
-    unit: item.unit,
-    supplier: item.supplier,
-    lead: item.lead,
-    onHand,
-    use,
-    daysLeft,
-    cost,
-    value: Math.max(0, onHand) * cost,
-    lots,
-    soon: dated.filter((lot) => lot.bestBefore - today <= warnDays),
-    order: needsOrder ? { amount: Math.max(0, use * orderDays - onHand), late: daysLeft < item.lead } : null,
-    slow:
-      onHand > 0 &&
-      today - firstBought > slowDays &&
-      (quiet > slowDays || onHand / Math.max(use, 1e-9) > 180),
-    quiet,
-    rise: priceRise(item, today, settings.priceRise),
-    minus: onHand < 0,
-    levels,
-  };
-}
-
-function priceRise(item, today, limit) {
-  const latest = item.bought.filter((row) => row.date <= today && row.amount).at(-1);
-  if (!latest || today - latest.date > 60) return null;
-  const before = item.bought.filter((row) => row.date <= today - 60 && row.amount).at(-1);
-  if (!before) return null;
-  const [now, was] = [latest.cost / latest.amount, before.cost / before.amount];
-  return was > 0 && now / was - 1 >= limit ? { now, was, share: now / was - 1 } : null;
-}
-
-/** The next big day, and what went in the same last days a year ago.
- * Only goods that can still arrive in time count as short. */
-function nextEvent(shop, stock, items, first, today) {
-  const coming = shop.events
-    .filter((e) => e.date >= today && e.date - today <= 30)
-    .sort((a, b) => a.date - b.date)[0];
-  if (!coming) return null;
-  const last = shop.events.find(
-    (e) => key(e.event) === key(coming.event) && coming.date - e.date > 300 && coming.date - e.date < 430,
-  );
-  if (!last || last.date - 7 < first) return null;
-  const days = Math.min(coming.date - today + 1, 7);
-  const goods = stock
-    .map((entry) => {
-      const lastYear = usedBetween(items.get(key(entry.name)), last.date - days + 1, last.date);
-      const good = sum(
-        entry.lots.filter((lot) => !lot.bestBefore || lot.bestBefore >= coming.date),
-        (lot) => lot.amount,
-      );
-      return {
-        name: entry.name,
-        unit: entry.unit,
-        lastYear,
-        good,
-        onHand: entry.onHand,
-        short: Math.max(0, lastYear - good),
-        lead: entry.lead,
-        cost: entry.cost,
-      };
-    })
-    .filter((entry) => entry.lastYear > 0);
-  return {
-    name: coming.event,
-    date: coming.date,
-    days,
-    goods,
-    short: goods.filter((entry) => entry.short > 0.5 && entry.lead <= coming.date - today),
   };
 }
 
@@ -268,15 +54,19 @@ function oddRows(shop, stock, items, today) {
     if (times > 3 || times < 1 / 3)
       odd.push({ sheet: 'Purchases', row: row.row, why: `${row.item}: the cost is far from the usual one` });
   }
-  for (const entry of stock) {
-    if (entry.minus)
-      odd.push({
-        sheet: 'Purchases',
-        row: null,
-        why: `${entry.name}: more was used than bought. Please count it`,
-      });
+  for (const entry of stock.filter((s) => s.minus)) {
+    const why = `${entry.name}: more was used than bought. Please count it`;
+    odd.push({ sheet: 'Purchases', row: null, why });
   }
   return [...shop.skipped, ...odd];
+}
+
+/** The file is complete up to this day. Days after the last sale only count when the shop is usually closed
+ * then: a quiet Sunday is no gap, but a week without rows was not typed in yet. */
+function knownUntil(days, lastSale, today) {
+  let day = lastSale;
+  while (day < today && [1, 2, 3, 4].every((weeks) => !days.has(day + 1 - 7 * weeks))) day++;
+  return day < today - 6 ? lastSale : day;
 }
 
 export function analyse(shop) {
@@ -285,11 +75,14 @@ export function analyse(shop) {
   const past = (rows) => rows.filter((row) => row.date <= today);
   const sales = past(shop.sales);
   const purchases = past(shop.purchases);
-  const waste = past(shop.waste);
   const recipeOf = makeRecipes(shop);
   const items = collectItems(shop);
-  const first = Math.min(...sales.map((r) => r.date), ...purchases.map((r) => r.date));
+  const first = Math.min(...sales.map((r) => r.date), ...purchases.map((r) => r.date), today);
   const firstSale = Math.min(...sales.map((r) => r.date), today);
+  const lastSale = Math.max(...sales.map((r) => r.date), firstSale);
+  const known = knownUntil(new Set(sales.map((r) => r.date)), lastSale, today);
+  const start = known + 1; // the first day that is not in the file yet
+  const hasReceipts = sales.some((row) => row.receipt);
 
   const costs = new Map();
   const costAt = (name, day) => {
@@ -308,145 +101,231 @@ export function analyse(shop) {
       item.used.set(row.date, (item.used.get(row.date) ?? 0) + amount);
       cost += amount * costAt(part.item, row.date);
     }
-    return { ...row, total: row.quantity * row.price, cost, known };
+    const receipt = `${row.date}|${row.receipt || row.row}`;
+    return { ...row, receipt, total: row.quantity * row.price, cost, known };
   });
+  const wasteLines = past(shop.waste).map((row) => ({
+    ...row,
+    cost: row.amount * costAt(key(row.item), row.date),
+  }));
 
-  const stock = [...items.values()].map((item) => describeItem(item, first, settings));
-  const wasteLines = waste.map((row) => ({ ...row, cost: row.amount * costAt(key(row.item), row.date) }));
+  for (const item of items.values())
+    item.relatives = [...items.values()].filter((other) => family(other.name) === family(item.name));
+  const event = nextEvent(shop.events, first, start);
+  const view = { ...settings, first, start, events: shop.events, event };
+  const stock = [...items.values()].map((item) => describeItem(item, view));
   const groups = new Map(shop.products.map((p) => [key(p.product), p.group]));
 
   /** Totals between two days, both included. */
   function between(from, to) {
     const inside = (row) => row.date >= from && row.date <= to;
     const sold = lines.filter(inside);
+    const knownLines = sold.filter((row) => row.known);
+    const [days, receipts] = [new Map(), new Map()];
+    let refunded = 0;
+    for (const row of sold) {
+      days.set(row.date, (days.get(row.date) ?? 0) + row.total);
+      if (row.quantity > 0) receipts.set(row.receipt, (receipts.get(row.receipt) ?? 0) + row.total);
+      else refunded -= row.total;
+    }
     const revenue = sum(sold, (row) => row.total);
-    const cost = sum(sold, (row) => row.cost);
-    const receipts = new Set(
-      sold.filter((row) => row.quantity > 0).map((row) => `${row.date}|${row.receipt || row.row}`),
-    ).size;
+    const knownRevenue = sum(knownLines, (row) => row.total);
+    const cost = sum(knownLines, (row) => row.cost);
+    const each = [...(hasReceipts ? receipts : days).values()];
+    const average = hasReceipts || !each.length ? 0 : revenue / each.length;
     return {
       from,
       to,
       revenue,
       cost,
-      receipts,
+      profit: knownRevenue - cost,
+      margin: knownRevenue > 0 ? 1 - cost / knownRevenue : 0,
+      costKnown: revenue ? knownRevenue / revenue : 1,
+      receipts: hasReceipts ? receipts.size : null,
+      noise: sum(each, (value) => (value - average) ** 2), // how much chance alone can move the total
+      openDays: days.size,
+      days,
+      refunded,
       spent: sum(purchases.filter(inside), (row) => row.cost),
       wasted: sum(wasteLines.filter(inside), (row) => row.cost),
-      refunded: sum(
-        sold.filter((row) => row.quantity < 0),
-        (row) => -row.total,
-      ),
     };
   }
 
-  /** Each period up to today, oldest first. */
+  /** Each period up to the last day in the file, oldest first. */
   function periods(kind) {
     const list = [];
-    for (let day = first; day <= today;) {
+    for (let day = first; day <= known;) {
       const { from, to } = periodOf(day, kind);
-      list.push({ ...between(from, Math.min(to, today)), ends: to, partial: to > today });
+      list.push({ kind, ...between(from, Math.min(to, known)), ends: to, partial: to > known });
       day = to + 1;
     }
     return list;
   }
 
-  /** The same days a year earlier, or the same number of days just before when the file is too young. */
+  /** The same days a year earlier, or the period before when the file is too young. */
   function compare(period) {
-    const from = yearBefore(period.from);
-    if (from >= firstSale) return { kind: 'last year', ...between(from, yearBefore(period.to)) };
-    const length = period.to - period.from + 1;
-    const start = periodOf(period.from - 1, period.ends - period.from > 40 ? 'quarter' : 'month').from;
-    if (start < firstSale) return null;
-    return { kind: 'before', ...between(start, Math.min(start + length - 1, period.from - 1)) };
+    const back = period.kind === 'week' ? (day) => day - 364 : yearBefore;
+    if (back(period.from) >= firstSale) {
+      const shifted = between(period.from - 364, period.to - 364);
+      return {
+        basis: 'last year',
+        weekdays: shifted.revenue,
+        ...between(back(period.from), back(period.to)),
+      };
+    }
+    const before = periodOf(period.from - 1, period.kind);
+    if (before.from < firstSale) return null;
+    const length = period.to - period.from;
+    return { basis: 'before', ...between(before.from, Math.min(before.from + length, before.to)) };
   }
 
-  function products({ from, to }) {
+  /** What each product earned, next to what it earned in another time. */
+  function products(period, before) {
     const found = new Map();
-    for (const row of lines) {
-      if (row.date < from || row.date > to) continue;
+    const add = (row, when) => {
       const name = key(row.product);
       if (!found.has(name)) {
+        const empty = () => ({ sold: 0, returned: 0, revenue: 0, cost: 0, known: true });
         found.set(name, {
           name: row.product,
           group: groups.get(name) ?? '',
-          sold: 0,
-          returned: 0,
-          revenue: 0,
-          cost: 0,
-          known: true,
+          now: empty(),
+          before: empty(),
         });
       }
-      const entry = found.get(name);
+      const entry = found.get(name)[when];
       if (row.quantity > 0) entry.sold += row.quantity;
       else entry.returned -= row.quantity;
       entry.revenue += row.total;
       entry.cost += row.cost;
       entry.known &&= row.known;
+    };
+    for (const row of lines) {
+      if (row.date >= period.from && row.date <= period.to) add(row, 'now');
+      if (before && row.date >= before.from && row.date <= before.to) add(row, 'before');
     }
+    const profit = (entry) => (entry.known ? entry.revenue - entry.cost : null);
     return [...found.values()]
-      .map((entry) => ({
-        ...entry,
-        margin: entry.known && entry.revenue > 0 ? 1 - entry.cost / entry.revenue : null,
+      .map(({ name, group, now, before: then }) => ({
+        name,
+        group,
+        ...now,
+        profit: profit(now),
+        margin: now.known && now.revenue > 0 ? 1 - now.cost / now.revenue : null,
+        change: before && now.known && then.known ? profit(now) - profit(then) : null,
+        soldBefore: before ? then.sold : null,
+        isNew: Boolean(before) && !then.sold,
       }))
+      .sort((a, b) => (b.profit ?? -Infinity) - (a.profit ?? -Infinity) || b.revenue - a.revenue);
+  }
+
+  /** Sales of one product in each of the last thirteen months. */
+  const trend = (name) =>
+    months.slice(-13).map((month) => ({
+      ...month,
+      revenue: sum(
+        lines.filter((r) => key(r.product) === key(name) && r.date >= month.from && r.date <= month.to),
+        (row) => row.total,
+      ),
+    }));
+
+  /** Goods that were sold out for the whole time, and what they brought in the other time. */
+  function missing(period, before) {
+    return stock
+      .filter((item) => item.emptyDays >= today - period.from + 1)
+      .map((item) => ({
+        name: item.name,
+        revenue: sum(
+          lines.filter(
+            (row) =>
+              row.date >= before.from &&
+              row.date <= before.to &&
+              key(fullName(row.product, row.option)) === key(item.name),
+          ),
+          (row) => row.total,
+        ),
+      }))
+      .filter((item) => item.revenue > 0)
       .sort((a, b) => b.revenue - a.revenue);
   }
 
-  /** Receipts on an average Monday at 8:00, and so on. */
-  function hours({ from, to }) {
-    const days = Array(7).fill(0);
-    for (let day = Math.max(from, firstSale); day <= to; day++) days[weekday(day)]++;
-    const seen = new Set();
-    const grid = Array.from({ length: 7 }, () => Array(24).fill(0));
-    for (const row of lines) {
-      const receipt = `${row.date}|${row.receipt || row.row}`;
-      if (row.date < from || row.date > to || row.time === null || row.quantity <= 0 || seen.has(receipt))
-        continue;
-      seen.add(receipt);
-      grid[weekday(row.date)][row.time]++;
+  /** Average sales of each weekday and average receipts of each hour, over the last twelve weeks. */
+  function rhythm() {
+    const from = lastSale - HOURS_FROM + 1;
+    if (from < firstSale) return null;
+    const recent = between(from, lastSale);
+    const weekdays = Array.from({ length: 7 }, () => ({ days: 0, sales: 0, hours: Array(24).fill(0) }));
+    for (const [day, total] of recent.days) {
+      weekdays[weekday(day)].days++;
+      weekdays[weekday(day)].sales += total;
     }
-    if (!seen.size) return null;
-    const open = [...Array(24).keys()].filter((hour) => grid.some((row) => row[hour]));
-    const list = [];
-    for (let hour = open[0]; hour <= open.at(-1); hour++) list.push(hour);
+    const seen = new Set();
+    for (const row of lines) {
+      if (row.date < from || row.time === null || row.quantity <= 0 || seen.has(row.receipt)) continue;
+      seen.add(row.receipt);
+      weekdays[weekday(row.date)].hours[row.time]++;
+    }
+    const all = Array.from({ length: 24 }, (_, hour) => sum(weekdays, (day) => day.hours[hour]));
+    const open = all.flatMap((count, hour) => (count > seen.size / 200 ? [hour] : []));
+    const range = open.length ? [open[0], open.at(-1) + 1] : null;
+    const hourly = (counts, days) =>
+      range && counts.slice(...range).map((count, i) => ({ hour: range[0] + i, value: count / days }));
     return {
-      hours: list,
-      rows: grid.map((row, i) => list.map((hour) => (days[i] ? row[hour] / days[i] : 0))),
+      weekdays: weekdays.map(({ days, sales: total }) => ({ days, value: days ? total / days : 0 })),
+      hours: hourly(all, recent.openDays),
+      hoursOn: (number) => hourly(weekdays[number].hours, weekdays[number].days),
     };
   }
 
-  function losses({ from, to }) {
+  /** The last day with sales beside the same weekday in the weeks before it. */
+  function lastDay() {
+    const list = [];
+    for (let day = lastSale; day >= firstSale && list.length < 8; day -= 7) {
+      const total = between(day, day);
+      if (total.openDays) list.unshift({ day, revenue: total.revenue, receipts: total.receipts });
+    }
+    return list;
+  }
+
+  function losses(from, to) {
     const found = new Map();
-    for (const row of wasteLines) {
-      if (row.date < from || row.date > to) continue;
+    for (const row of wasteLines.filter((r) => r.date >= from && r.date <= to)) {
       if (!found.has(key(row.item)))
         found.set(key(row.item), { name: row.item, cost: 0, amount: 0, reasons: new Map() });
       const entry = found.get(key(row.item));
       entry.cost += row.cost;
       entry.amount += row.amount;
-      const reason = row.reason || 'No reason given';
-      entry.reasons.set(reason, (entry.reasons.get(reason) ?? 0) + row.cost);
+      if (row.reason) entry.reasons.set(row.reason, (entry.reasons.get(row.reason) ?? 0) + row.cost);
     }
     return [...found.values()]
       .map((entry) => ({
         ...entry,
         unit: items.get(key(entry.name)).unit,
-        reasons: [...entry.reasons].sort((a, b) => b[1] - a[1]),
+        reason: [...entry.reasons].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '',
       }))
       .sort((a, b) => b.cost - a.cost);
   }
 
+  const months = periods('month');
   return {
     settings,
     stock,
+    event,
+    start,
+    known,
+    hasReceipts,
     periods,
     compare,
     products,
-    hours,
+    trend,
+    missing,
+    rhythm,
+    lastDay,
     losses,
     between,
-    event: nextEvent(shop, stock, items, first, today),
     odd: oddRows(shop, stock, items, today),
     rowsRead: shop.sales.length + shop.purchases.length + shop.waste.length,
     old: realToday() - today,
+    items,
   };
 }

@@ -25,6 +25,7 @@ export function yearBefore(day) {
 }
 
 export function periodOf(day, kind) {
+  if (kind === 'week') return { from: day - weekday(day), to: day - weekday(day) + 6 };
   const { year, month } = parts(day);
   const first = kind === 'quarter' ? month - ((month - 1) % 3) : month;
   const length = kind === 'quarter' ? 3 : 1;
@@ -42,8 +43,13 @@ export const dayMonth = format({ day: 'numeric', month: 'short' });
 export const monthName = format({ month: 'short', year: 'numeric' });
 export const monthOnly = format({ month: 'short' });
 
-export function periodName({ from }, kind) {
+export function periodName({ from, ends }, kind) {
+  if (kind === 'week') return `${dayMonth(from)} to ${plainDate(ends)}`;
   if (kind === 'month') return monthName(from);
   const { year, month } = parts(from);
   return `Q${(month + 2) / 3} ${year}`;
 }
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => makeDay(2026, i + 1, 1));
+export const nameOfMonth = (month) => format({ month: 'long' })(MONTHS[month - 1]);
+export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];

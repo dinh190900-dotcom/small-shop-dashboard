@@ -1,10 +1,10 @@
 # Small shop dashboard
 
-A messy Excel file goes in. A clean one comes out, and one page shows what the shop needs today.
+A messy Excel file goes in. A clean one comes out, and four short dashboards show what the shop needs to know.
 
-![The dashboard of a café](docs/cafe.png)
+![Today, for a clothes shop](docs/today.png)
 
-It works for any small shop. The same page, with no change to the code, reads three invented shops that have little in common:
+It works for any small shop. The same pages, with no change to the code, reads three invented shops that have little in common:
 
 | Shop                       | What makes it different                                   | What was wrong with its file                                                                        |
 | -------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -18,21 +18,22 @@ Open `dist/index.html`. Nothing needs to be installed. Choose a shop at the top,
 
 The page reads the Excel file itself. Change a number in Excel, save, open the file again, and everything is worked out anew. The file stays on your computer.
 
-## What it shows
+## Four dashboards, four questions
 
-- **To do today**: at most five lines, the most urgent first
-- **Money**: revenue and money spent on goods by month or quarter, compared with the same days a year ago
-- **Stock on hand**: how long it lasts, what is close to its best-before date, what to order and about how much
-- **What sells**, what is kept after paying for the goods, and the busiest hours
-- **Losses and warnings**: goods thrown away, returns, suppliers’ higher prices, slow stock
-- **The next big day**: what went a year ago, and what is still missing
-- **Rows to check**: strange prices, double entries, dates in the future
+| Dashboard    | The question                             | How it answers                                                                                                                       |
+| ------------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Today**    | Is anything wrong, and what comes first? | At most five things to do, the last day beside the same weekday in the weeks before, what to order, and the next busy hours          |
+| **Sales**    | Do we earn more or less, and why?        | Net sales and gross profit by week, month or quarter beside last year, and whether customers, spending or margin made the difference |
+| **Products** | What earns the money, and what changed?  | Every product by gross profit, with its change on last year. Choose one to see its months, returns and sizes that are sold out       |
+| **Stock**    | What to buy, and what to stop buying?    | How many days the goods last, against the days a delivery takes. One order amount for each item, with the next big day already in it |
 
-A part with nothing to say is not shown. A clothes shop never sees “best before”.
+They lead into each other: “Sales are 18% below last year” on Today opens Sales, which shows that fewer customers came. From there it is one step to the wool jumper, whose middle size has been sold out for 37 days.
 
-| Flowers                              | Clothes                               |
-| ------------------------------------ | ------------------------------------- |
-| ![The flower shop](docs/flowers.png) | ![The clothes shop](docs/clothes.png) |
+A part with nothing to say is not shown. A clothes shop never sees goods past their date. Every page prints on one sheet of A4.
+
+| Sales                    | Products                       | Stock                    |
+| ------------------------ | ------------------------------ | ------------------------ |
+| ![Sales](docs/sales.png) | ![Products](docs/products.png) | ![Stock](docs/stock.png) |
 
 ## How the files are cleaned
 
@@ -47,8 +48,9 @@ More in [How it works](docs/HOW-IT-WORKS.md).
 ## How the numbers were checked
 
 - The invented shops are known exactly, so each cleaned sale, delivery and loss is compared with the true one, row by row. The rows that became questions are compared without their price.
-- Every monthly total, stock level and best-before date is worked out a second time in Python, in another way, and must agree to the cent.
-- The page is tested in Chromium from 320 to 1920 px, also with larger text. It has not been tested in Safari, Firefox or on real phones.
+- The order advice was followed day by day for a year in each invented shop: `node tests/backtest.js`. Between 3% and 7% of what people wanted could not be sold.
+- Every monthly total, stock level and best-before date is worked out a second time in Python, in another way, and must agree to the cent. The changes of the products add up to the change of the shop, for every week, month and quarter.
+- The pages are tested in Chromium from 320 to 1920 px, also with larger text. They have not been tested in Safari, Firefox or on real phones.
 
 ```
 pip install openpyxl
@@ -60,4 +62,4 @@ To make the samples again: `python samples/make.py`, then `python clean/run.py`.
 
 ## About
 
-The shops, their sales and their suppliers are invented. Made with the help of AI tools. Fonts are Bellefair and Be Vietnam Pro, under the SIL Open Font License in `src/fonts/licence/`.
+The shops, their sales and their suppliers are invented. Made with the help of AI tools. The font is Be Vietnam Pro, under the SIL Open Font License in `src/fonts/licence/`.

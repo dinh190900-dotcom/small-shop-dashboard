@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Cleans a small shop's Excel file and shows what needs attention, for any kind of shop",
+  "description": "Cleans a small shop’s Excel file and shows it in four short dashboards, for any kind of shop",
   "scripts": {
     "build": "node build.js",
     "pretest": "npm run build",

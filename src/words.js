@@ -2,11 +2,22 @@
 
 export function money(value, currency, exact = false) {
   const size = Math.abs(value);
-  const digits = exact || (size < 100 && size % 1 > 0.004) ? 2 : 0;
+  const digits = exact || (size > 0.004 && size < 1) ? 2 : 0;
   const text = size.toLocaleString('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const sign = Number(size.toFixed(digits)) && value < 0 ? '−' : '';
   return `${sign}${currency}${currency.length > 1 ? ' ' : ''}${text}`;
 }
+
+/** For an axis: 12K, 1.5M. */
+export function shortMoney(value, currency) {
+  const [size, letter] = Math.abs(value) >= 1e6 ? [1e6, 'M'] : Math.abs(value) >= 1e4 ? [1e3, 'K'] : [1, ''];
+  if (!letter) return money(value, currency);
+  const text = (Math.abs(value) / size).toLocaleString('en-GB', { maximumFractionDigits: 1 });
+  return `${value < 0 ? '−' : ''}${currency}${currency.length > 1 ? ' ' : ''}${text}${letter}`;
+}
+
+/** +£1,204 or −£96. */
+export const signed = (value, currency) => `${Math.round(value) > 0 ? '+' : ''}${money(value, currency)}`;
 
 const ENDS = {
   piece: 'pieces',
@@ -21,17 +32,20 @@ const ENDS = {
   pack: 'packs',
 };
 
-export function amount(value, unit) {
-  const rounded = ENDS[unit] ? Math.round(value) : Number(value.toFixed(Math.abs(value) < 10 ? 1 : 0));
+export function amount(value, unit, up = false) {
+  const whole = up ? Math.ceil(value - 0.05) : Math.round(value);
+  const rounded = ENDS[unit] ? whole : Number(value.toFixed(Math.abs(value) < 10 ? 1 : 0));
   const number = rounded === 0 && value > 0.004 ? 'less than 1' : rounded.toLocaleString('en-GB');
   return `${number} ${rounded === 1 || number === 'less than 1' ? unit : (ENDS[unit] ?? unit)}`.trim();
 }
 
 export const percent = (share) => `${Math.round(share * 100)}%`;
+export const count = (value) => value.toLocaleString('en-GB');
+export const many = (number, one, several = `${one}s`) => `${count(number)} ${number === 1 ? one : several}`;
 
 /** Round numbers for an axis: 0, 2,000, 4,000. */
-export function ticks(top) {
-  const rough = Math.max(top, 1) / 4;
+export function ticks(top, parts = 4) {
+  const rough = Math.max(top, 1) / parts;
   const size = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map((n) => n * size).find((n) => n >= rough);
   const list = [0];

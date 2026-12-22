@@ -4,34 +4,46 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Shop dashboard</title>
-    <meta name="description" content="One dashboard for any small shop, read straight from an Excel file." />
+    <meta
+      name="description"
+      content="Four short dashboards for any small shop, read straight from an Excel file."
+    />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
+    <div class="tools">
+      <label for="sample">Sample shop</label>
+      <select id="sample">
+        <option value="" hidden>Your own file</option>
+      </select>
+      <label class="button"
+        ><input type="file" id="file" class="unseen" accept=".xlsx" />Open your Excel file</label
+      >
+    </div>
     <header class="top">
       <div>
         <h1 id="shop-name">Shop dashboard</h1>
         <p id="shop-date"></p>
       </div>
-      <div class="tools">
-        <fieldset class="switch" id="samples"><legend class="unseen">Sample shop</legend></fieldset>
-        <label class="button"
-          ><input type="file" id="file" class="unseen" accept=".xlsx" />Open your Excel file</label
-        >
-      </div>
+      <nav id="tabs" aria-label="Dashboards">
+        <a href="#today" data-page="today">Today</a>
+        <a href="#sales" data-page="sales">Sales</a>
+        <a href="#products" data-page="products">Products</a>
+        <a href="#stock" data-page="stock">Stock</a>
+      </nav>
     </header>
     <div id="message" role="alert" hidden></div>
-    <main id="dashboard"></main>
+    <main id="dashboard" class="page"></main>
     <footer>
+      <div id="about"></div>
       <p id="files" hidden>
-        The Excel files of this shop: <a id="before" download>before cleaning</a> and
-        <a id="after" download>after cleaning</a>.
+        This shop and its numbers are invented. Its Excel files:
+        <a id="before" download>before cleaning</a> and <a id="after" download>after cleaning</a>.
       </p>
       <p>
         Start your own with the <a href="samples/template.xlsx" download>empty template</a>. A file you open
         stays on your computer.
       </p>
-      <p>The three shops and all their numbers are invented.</p>
     </footer>
     <script src="dashboard.js"></script>
   </body>

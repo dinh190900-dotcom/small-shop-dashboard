@@ -6,8 +6,9 @@ import { promisify } from 'node:util';
 import { makeDay, parts, plainDate, weekday, yearBefore } from '../src/days.js';
 import { analyse } from '../src/numbers.js';
 import { readShop } from '../src/read-shop.js';
-import { todoList } from '../src/todo.js';
-import { amount, money, ticks } from '../src/words.js';
+import { reasons, todoList } from '../src/findings.js';
+import { usedBetween } from '../src/stock.js';
+import { amount, money, shortMoney, ticks } from '../src/words.js';
 import { readWorkbook } from '../src/xlsx.js';
 
 const run = promisify(execFile);
@@ -49,9 +50,36 @@ for (const key of ['cafe', 'flowers', 'clothes']) {
         near(lot.amount, wanted.lots[name], name);
       }
     }
-    for (const goods of shop.event.goods)
-      near(goods.lastYear, wanted.christmas[goods.name], `Christmas ${goods.name}`);
+    const { days, lastDate } = shop.event;
+    for (const item of shop.items.values())
+      near(
+        usedBetween(item, lastDate - days + 1, lastDate),
+        wanted.christmas[item.name],
+        `Christmas ${item.name}`,
+      );
+    const now = shop.periods('month').at(-1);
+    const before = shop.compare(now);
+    for (const field of ['revenue', 'profit', 'receipts']) {
+      near(now[field], wanted.month.now[field], `this month ${field}`);
+      near(before[field], wanted.month.before[field], `last year ${field}`);
+    }
     assert.deepEqual(shop.odd, []);
+  });
+
+  test(`${key}: the parts add up to the whole, for every week, month and quarter`, async () => {
+    const shop = await openSample(key);
+    const add = (list, field) => list.reduce((all, entry) => all + entry[field], 0);
+    for (const kind of ['week', 'month', 'quarter']) {
+      for (const now of shop.periods(kind)) {
+        const before = shop.compare(now);
+        const goods = shop.products(now, before);
+        near(add(goods, 'profit'), now.profit, `${kind} products`);
+        if (!before) continue;
+        near(add(goods, 'change'), now.profit - before.profit, `${kind} changes`);
+        const steps = reasons(now, before);
+        if (steps) near(add(steps, 'value'), now.profit - before.profit, `${kind} reasons`);
+      }
+    }
   });
 }
 
@@ -78,8 +106,8 @@ test('stock, days left and what will be left over', () => {
   const item = pie(tiny());
   assert.equal(item.onHand, 10);
   assert.equal(item.use, 1);
-  assert.equal(item.daysLeft, 10);
-  assert.equal(item.soon[0].tooMuch, 6); // 20, 21, 22 and 23 March sell four
+  assert.equal(item.soon[0].tooMuch, 7); // 20 March is in the file; 21, 22 and 23 March sell three
+  assert.equal(item.daysLeft, 3, 'no longer than the goods keep');
 });
 
 test('a stock count replaces what was worked out before it', () => {
@@ -93,6 +121,7 @@ test('a stock count replaces what was worked out before it', () => {
   );
   assert.equal(item.onHand, 1);
   assert.equal(item.order.late, false);
+  assert.equal(item.order.amount, 12); // they keep 13 days, and one is here
 });
 
 test('goods past their date are named first', () => {
@@ -127,6 +156,80 @@ test('a supplier’s higher price is noticed after two months of the old one', (
     [day(10), 'Pie', 10, 25],
   ];
   near(pie(tiny({ Purchases: bought })).rise.share, 0.25, 'rise');
+});
+
+test('goods past their date are not counted as stock to sell', () => {
+  const bought = [
+    ['Date', 'Item', 'Amount', 'Cost', 'Best before'],
+    [day(10), 'Pie', 20, 40, day(19)],
+  ];
+  const item = pie(tiny({ Purchases: bought }));
+  assert.equal(item.daysLeft, 0);
+  assert.ok(item.order.amount > 0);
+});
+
+test('one big order does not become the usual use', () => {
+  const sales = [
+    ['Date', 'Receipt', 'Product', 'Quantity', 'Price'],
+    ...Array.from({ length: 10 }, (_, i) => [day(11 + i), `R${i}`, 'Pie', i === 4 ? 60 : 1, 5]),
+  ];
+  assert.ok(pie(tiny({ Sales: sales })).use < 1.3);
+});
+
+test('small amounts, such as 20 g of matcha a day, are ordered too', () => {
+  const shop = tiny({
+    Recipes: [
+      ['Product', 'Item', 'Amount for one'],
+      ['Pie', 'Matcha', 0.02],
+    ],
+    Purchases: [
+      ['Date', 'Item', 'Amount', 'Cost'],
+      [day(10), 'Matcha', 0.22, 40],
+    ],
+  });
+  assert.ok(shop.stock.find((i) => i.name === 'Matcha').order.amount > 0.2);
+});
+
+test('a big day and the usual use give one order, and the larger one counts', () => {
+  const lastYear = (n) => makeDay(2025, 3, n);
+  const shop = tiny({
+    Sales: [
+      ['Date', 'Receipt', 'Product', 'Quantity', 'Price'],
+      [lastYear(1), 'A', 'Pie', 1, 5],
+      [lastYear(22), 'B', 'Pie', 30, 5],
+      [lastYear(23), 'C', 'Pie', 40, 5],
+      ...Array.from({ length: 10 }, (_, i) => [day(11 + i), `R${i}`, 'Pie', 1, 5]),
+    ],
+    Purchases: [
+      ['Date', 'Item', 'Amount', 'Cost'],
+      [lastYear(1), 'Pie', 71, 140],
+      [day(10), 'Pie', 20, 40],
+    ],
+    Events: [
+      ['Date', 'Event'],
+      [lastYear(23), 'Pie day'],
+      [day(23), 'Pie day'],
+    ],
+  });
+  const { order } = pie(shop);
+  assert.equal(order.amount, 60); // 70 went last year, 10 are here
+  assert.equal(order.event.lastYear, 70);
+});
+
+test('days that were not typed in yet do not look like bad days', () => {
+  assert.equal(tiny({}, [['Today', day(25)]]).known, day(20));
+});
+
+test('an unknown cost is left out of the gross profit, not counted as nothing', () => {
+  const shop = tiny({
+    Sales: [
+      ['Date', 'Receipt', 'Product', 'Quantity', 'Price'],
+      [day(11), 'R1', 'Pie', 1, 5],
+      [day(11), 'R2', 'Tea', 1, 15],
+    ],
+  });
+  const [month] = shop.periods('month');
+  assert.deepEqual([month.revenue, month.profit, month.costKnown], [20, 3, 0.25]);
 });
 
 test('refunds lower the revenue and go back on the shelf', () => {
@@ -212,8 +315,8 @@ test('days and words', () => {
   assert.equal(weekday(46376), 6);
   assert.equal(yearBefore(makeDay(2028, 2, 29)), makeDay(2027, 2, 28));
   assert.deepEqual(
-    [money(-1234.5, '$'), money(0.5, '€'), money(1200, 'kr')],
-    ['−$1,235', '€0.50', 'kr 1,200'],
+    [money(-1234.5, '$'), money(0.5, '€'), money(1200, 'kr'), shortMoney(12500, '$')],
+    ['−$1,235', '€0.50', 'kr 1,200', '$12.5K'],
   );
   assert.deepEqual(
     [amount(1, 'piece'), amount(2, 'piece'), amount(0.62, 'kg'), amount(0.2, 'piece')],
