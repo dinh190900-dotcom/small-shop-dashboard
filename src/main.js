@@ -126,11 +126,13 @@ byId('sample').addEventListener('change', (event) => {
 
 // Links name only the page. The shop that is open is added here.
 document.addEventListener('click', (event) => {
-  const page = event.target.closest?.('a[data-page]')?.dataset.page;
+  const { page, part } = event.target.closest?.('a[data-page]')?.dataset ?? {};
   if (!page || event.ctrlKey || event.metaKey) return;
   event.preventDefault();
   location.hash = `${openKey}/${page}`;
   scrollTo({ top: 0 });
+  // The charts above it get their size first.
+  if (part) setTimeout(() => document.querySelector(`.at-${part}`)?.scrollIntoView({ block: 'nearest' }), 60);
 });
 addEventListener('hashchange', () => {
   const { key, page } = address();

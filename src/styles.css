@@ -245,7 +245,7 @@ nav a[aria-current] {
   min-width: 0;
 }
 .stack .card:last-child {
-  flex-grow: 1;
+  flex-grow: 0;
 }
 .head {
   display: flex;
@@ -634,8 +634,7 @@ svg .dot {
 }
 .runway li,
 .goods li {
-  flex: 1 1 auto;
-  max-height: 64px;
+  flex: 1 0 auto;
 }
 .goods {
   display: flex;
@@ -828,6 +827,29 @@ svg .dot {
 .goods .moved i {
   display: none;
 }
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin-top: 12px;
+}
+.steps dt {
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+.steps dd {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.steps .end {
+  padding-left: 28px;
+  border-left: 1px solid var(--line);
+}
+.note {
+  margin: 8px 0;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
 .facts {
   margin-top: 8px;
 }
@@ -963,6 +985,17 @@ footer h3 {
   .picker select {
     flex: 1 1 120px;
     min-width: 0;
+  }
+  .steps {
+    display: block;
+  }
+  .steps div,
+  .steps .end {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0;
+    border: 0;
+    border-top: 1px solid var(--line);
   }
   .sums div {
     grid-template-columns: minmax(0, 1fr) auto;

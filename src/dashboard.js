@@ -6,7 +6,7 @@ import { productsPage } from './pages/products.js';
 import { salesPage } from './pages/sales.js';
 import { stockPage } from './pages/stock.js';
 import { todayPage } from './pages/today.js';
-import { count, many } from './words.js';
+import { count, many, percent } from './words.js';
 
 const PAGES = {
   today: { name: 'Today', build: todayPage },
@@ -100,6 +100,13 @@ function fileNotes() {
     'details',
     null,
     make('summary', null, `About this file: ${count(rowsRead)} rows${open}`),
+    make(
+      'p',
+      { class: 'soft' },
+      shop.settings.tax
+        ? `${percent(shop.settings.tax)} sales tax was taken out of the prices.`
+        : 'Prices are used as they are. If sales tax (VAT) is in them, write its rate on the sheet Settings.',
+    ),
     parts.length ? parts : make('p', null, 'Every row could be read.'),
   );
 }

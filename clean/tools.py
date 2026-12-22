@@ -62,6 +62,18 @@ def read_number(value, log, where, what="Amounts typed as text turned into numbe
 SMALL_UNITS = {"g": ("kg", 1000), "ml": ("l", 1000)}
 
 
+def read_costs(tab, log):
+    """Rent, wages and the like, all brought to one month."""
+    rows = []
+    for name, amount, when in tab.iter_rows(min_row=2, values_only=True):
+        month = read_number(amount, log, "Costs")
+        if when == "a year":
+            log.fixed("Costs", "Yearly bills spread over twelve months", f"{amount} {when}", f"{month / 12:g} a month")
+            month /= 12
+        rows.append({"name": tidy(name).capitalize(), "month": month})
+    return rows
+
+
 def read_amount(text, unit, log, where):
     """'500 g' for something counted in kg gives 0.5."""
     number, written = re.fullmatch(r"([\d.]+)\s*(\w+)", tidy(text)).groups()

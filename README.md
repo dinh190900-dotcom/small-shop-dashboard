@@ -20,12 +20,12 @@ The page reads the Excel file itself. Change a number in Excel, save, open the f
 
 ## Four dashboards, four questions
 
-| Dashboard    | The question                            | How it answers                                                                                                                                                     |
-| ------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Today**    | What should I do next?                  | One job with its cost, its gain and its risk, or none. Then at most five small things, the last day beside the same weekday in the weeks before, and what to order |
-| **Sales**    | Do we earn more or less, and why?       | Net sales and gross profit by week, month or quarter beside last year, and whether customers, spending or margin made the difference                               |
-| **Products** | What earns the money, and what changed? | Every product by gross profit, with its change on last year. Choose one to see its months, returns and sizes that are sold out                                     |
-| **Stock**    | What to buy, and what to stop buying?   | How many days the goods last, against the days a delivery takes. One order amount for each item, with the next big day already in it                               |
+| Dashboard    | The question                            | How it answers                                                                                                                                                          |
+| ------------ | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Today**    | What should I do next?                  | One job with its cost, its gain and its risk, or none. Then at most five small things, the last eight weeks beside last year, and what to order                         |
+| **Sales**    | Do we earn more or less, and why?       | Net sales and gross profit by week, month or quarter beside last year, whether customers, spending or margin made the difference, and what is left after rent and wages |
+| **Products** | What earns the money, and what changed? | Every product by gross profit, with its change on last year. Choose one to see its months, returns and sizes that are sold out                                          |
+| **Stock**    | What to buy, and what to stop buying?   | How many days the goods last, against the days a delivery takes. One order amount for each item, with the next big day already in it                                    |
 
 The one job on Today is never a guess dressed up as a fact. What is counted is said, why it happened is asked, and the sums can be opened and redone by hand. When nothing is worth doing, it says so. The rules, and two that were dropped because they were wrong too often, are in [How it works](docs/HOW-IT-WORKS.md#what-to-do-next).
 

@@ -315,7 +315,15 @@ function orderFor(item, facts, { today, start, event }) {
   // The day of the order: goods must be here before they run out, and before a big day that takes more.
   const usualBy = today + Math.floor(daysLeft - item.lead);
   const by = Math.max(today, Math.min(usualBy, (big?.runsOut ?? Infinity) - item.lead));
+  // How the amount came about, so that the owner can work it out again.
+  const days = Math.round(Math.min(ORDER_FOR + item.lead, keeps ?? Infinity));
+  const reason = forgotten
+    ? { kind: 'left off', expected: forgotten.expected }
+    : forEvent
+      ? { kind: 'big day', short: big.short }
+      : { kind: 'usual', daily: use * season, days, here: sellable };
   return {
+    reason: { ...reason, pack },
     amount,
     cost: amount * facts.cost,
     late: daysLeft < item.lead,

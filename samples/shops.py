@@ -9,6 +9,7 @@ START, TODAY = date(2025, 10, 1), date(2026, 12, 20)
 
 CAFE = {
     "key": "cafe",
+    "costs": [("Rent", 1300), ("Wages", 2700), ("Power, water, phone", 360), ("Insurance", 80)],  # a month
     "settings": {"Shop": "Catnap Coffee", "Currency": "$", "Warn before best-before date (days)": 5,
                  "Slow stock after (days)": 60, "Price rise to mention (%)": 8},
     "receipts_a_day": 28,
@@ -53,6 +54,7 @@ CAFE = {
 
 FLOWERS = {
     "key": "flowers",
+    "costs": [("Rent", 1200), ("Wages", 2600), ("Van and power", 420), ("Insurance", 90)],  # a month
     "settings": {"Shop": "Stem & Ribbon", "Currency": "£", "Warn before best-before date (days)": 3,
                  "Slow stock after (days)": 45, "Price rise to mention (%)": 10},
     "receipts_a_day": 9,
@@ -136,6 +138,7 @@ def _clothes():
 _products, _items, _seasonal = _clothes()
 CLOTHES = {
     "key": "clothes",
+    "costs": [("Rent", 2400), ("Wages", 4600), ("Power, card fees", 480), ("Insurance", 120)],  # a month
     "settings": {"Shop": "Plain Thread", "Currency": "€", "Slow stock after (days)": 60,
                  "Price rise to mention (%)": 6},
     "receipts_a_day": 10,

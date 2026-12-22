@@ -25,6 +25,7 @@ const COLUMNS = {
   Recipes: { product: 'text!', option: 'text', item: 'text!', 'amount for one': 'number!' },
   Waste: { date: 'day!', item: 'text!', amount: 'number!', reason: 'text' },
   'Stock counts': { date: 'day!', item: 'text!', counted: 'number!' },
+  Costs: { cost: 'text!', 'a month': 'number!' },
   Events: { date: 'day!', event: 'text!' },
 };
 const NEEDED = ['Sales', 'Purchases'];
@@ -97,6 +98,7 @@ function readSettings(rows) {
     today: readDay(found.get('today') ?? '') ?? realToday(),
     warnDays: number('warn before best-before date (days)', 5),
     slowDays: number('slow stock after (days)', 60),
+    tax: number('sales tax in prices (%)', 0) / 100,
     priceRise: number('price rise to mention (%)', 8) / 100,
   };
 }
@@ -123,8 +125,12 @@ export function readShop({ sheets, dayShift = 0 }) {
     waste: read('Waste'),
     counts: read('Stock counts'),
     events: read('Events'),
+    costs: read('Costs').map((row) => ({ name: row.cost, month: row['a month'] })),
     skipped,
   };
+  // All money is shown without sales tax: it was never the shop's own.
+  const { tax } = shop.settings;
+  if (tax) for (const row of [...shop.sales, ...shop.products]) if (row.price) row.price /= 1 + tax;
   if (!problems.length && !shop.sales.length)
     problems.push('The sheet “Sales” has no rows that can be read.');
   if (problems.length) throw Object.assign(new Error(problems.join(' ')), { problems });

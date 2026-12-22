@@ -20,6 +20,7 @@ SHEETS = {
                   ("Supplier", "text", 24, "supplier"), ("Best before", "date", 14, "best_before")],
     "Waste": [("Date", "date", 14, "date"), ("Item", "text", 30, "item"), ("Amount", "number", 11, "amount"), ("Reason", "text", 20, "reason")],
     "Stock counts": [("Date", "date", 14, "date"), ("Item", "text", 30, "item"), ("Counted", "number", 11, "counted")],
+    "Costs": [("Cost", "text", 28, "name"), ("A month", "money", 12, "month")],
     "Events": [("Date", "date", 14, "date"), ("Event", "text", 28, "name")],
 }
 
@@ -81,6 +82,7 @@ def add_settings(book, settings):
     notes = {"Shop": "Shown at the top of the dashboard", "Currency": "Any sign, such as $, £, € or ₫",
              "Today": "Leave empty to use the real date", "Warn before best-before date (days)": "Goods this close to their date appear as “use soon”",
              "Slow stock after (days)": "Goods not sold for this long appear as slow stock",
+             "Sales tax in prices (%)": "The tax, such as VAT, that is still inside the prices on the sheet Sales. 0 if there is none",
              "Price rise to mention (%)": "A supplier’s price up by this much in 60 days appears as a price rise"}
     for index, name in enumerate(("Setting", "Value", "What it does"), 1):
         cell = tab.cell(1, index, name)

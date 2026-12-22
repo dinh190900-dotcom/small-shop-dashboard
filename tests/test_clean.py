@@ -47,6 +47,7 @@ class CleanedRows(unittest.TestCase):
                  [(p["name"], p["option"], p["group"], p["price"]) for p in data["products"]])
             same("items", [(i["name"], i["unit"], i["supplier"], i["lead"]) for i in truth["items"]],
                  [(i["name"], i["unit"], i["supplier"], i["lead"]) for i in data["items"]])
+            same("costs", [(c["name"], c["month"]) for c in truth["costs"]], [(c["name"], c["month"]) for c in data["costs"]])
             same("events", [(e["date"].isoformat(), e["name"]) for e in truth["events"]], data["events"])
             same("settings", [(k, str(v)) for k, v in truth["settings"].items()], [(k, str(v)) for k, v in data["settings"].items()])
 

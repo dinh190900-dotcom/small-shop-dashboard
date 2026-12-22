@@ -67,18 +67,13 @@ export function reasonsTitle(list, total) {
   }[first.name];
 }
 
-export function lastDayFinding(list, currency) {
-  const last = list.at(-1);
-  const others = list.slice(0, -1).map((d) => d.revenue);
-  const name = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(1899, 11, 30) + last.day * 864e5),
-  );
-  if (others.length < 3) return { title: `${name}: ${money(last.revenue, currency)}`, word: '', name };
-  const [low, high] = [Math.min(...others), Math.max(...others)];
-  const word = last.revenue > high ? 'Best' : last.revenue < low ? 'Weakest' : 'Normal';
-  const title =
-    word === 'Normal' ? `${name} was like the weeks before` : `${word} ${name} in ${list.length} weeks`;
-  return { title, word, name, low, high };
+/** “Last week: 16% below last year”. The week that is still going on is compared up to its last day. */
+export function weekTitle(week, before) {
+  const name = week.partial ? 'This week' : 'Last week';
+  const moved = before?.basis === 'last year' ? share(week.revenue, before.revenue) : null;
+  if (moved === null) return 'Net sales by week';
+  if (Math.abs(moved) < LEVEL) return `${name}: about the same as last year`;
+  return `${name}: ${percent(Math.abs(moved))} ${moved > 0 ? 'above' : 'below'} last year`;
 }
 
 export const lasts = (item) => {
@@ -87,7 +82,7 @@ export const lasts = (item) => {
   if (item.resting?.kind === 'slow') return 'Hardly sells';
   if (item.resting?.kind === 'season') return 'Out of season';
   if (!Number.isFinite(item.daysLeft)) return 'Not used lately';
-  return item.daysLeft < 1 ? 'Under a day' : many(Math.floor(item.daysLeft + 0.01), 'day');
+  return item.daysLeft < 1 ? 'Under a day' : many(Math.floor(item.daysLeft + 0.1), 'day');
 };
 
 /** Goods to order, without those the owner has already answered about. */
@@ -140,14 +135,14 @@ export function todoList(shop, card = null) {
   const { settings, stock } = shop;
   const { currency, today } = settings;
   const list = [];
-  const add = (level, page, title, note) => list.push({ level, page, title, note });
+  const add = (level, page, title, note, part) => list.push({ level, page, title, note, part });
 
   const left = leftOver(shop);
   const past = left.filter(({ lot }) => lot.past);
   if (past.length) {
     const [{ item, lot }] = past;
     const note = `${amount(lot.amount, item.unit)} was good until ${dayMonth(lot.bestBefore)}. Is it still on sale?`;
-    add('now', 'stock', `Check ${item.name}${andMore(past)}`, note);
+    add('now', 'stock', `Check ${item.name}${andMore(past)}`, note, 'clear');
   }
   const minus = stock.filter((item) => item.minus);
   if (minus.length)
@@ -179,7 +174,7 @@ export function todoList(shop, card = null) {
     const [{ item, lot, worth }] = soon;
     const when = lot.bestBefore === today ? 'today' : `by ${shortDate(lot.bestBefore)}`;
     const note = `About ${amount(lot.tooMuch, item.unit)} would go off, worth ${money(worth, currency)}`;
-    add('soon', 'stock', `Use up ${item.name} ${when}${andMore(soon)}`, note);
+    add('soon', 'stock', `Use up ${item.name} ${when}${andMore(soon)}`, note, 'clear');
   }
 
   const rises = dearer(shop).filter((rise) => !card?.about.includes(rise.name));
@@ -189,7 +184,7 @@ export function todoList(shop, card = null) {
       rise.bills > 1
         ? `${percent(rise.share)} more since ${dayMonth(rise.since)}, about ${money(rise.inFourWeeks, currency)} every four weeks`
         : `${percent(rise.share)} more on one bill, ${dayMonth(rise.since)}. Is that the new price?`;
-    add('look', 'stock', `${rise.name} cost more${andMore(rises)}`, note);
+    add('look', 'stock', `${rise.name} cost more${andMore(rises)}`, note, 'dearer');
   }
 
   const slow = resting(shop, 'slow');
@@ -198,7 +193,7 @@ export function todoList(shop, card = null) {
       sum(slow, (s) => s.value),
       currency,
     )} of goods that hardly sell`;
-    add('look', 'stock', `Decide on ${slow[0].name}${andMore(slow)}`, note);
+    add('look', 'stock', `Decide on ${slow[0].name}${andMore(slow)}`, note, 'clear');
   }
   return list.slice(0, 5);
 }

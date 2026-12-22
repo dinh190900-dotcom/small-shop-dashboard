@@ -10,18 +10,22 @@ import { count, many, money, percent, signed } from '../words.js';
 
 const SHOWN = 10;
 
-function title(goods, before) {
+/** What stands out, and in which product. */
+function finding(goods, before) {
   const known = goods.filter((g) => g.profit !== null);
-  if (!known.length) return 'What sells';
+  if (!known.length) return { title: 'What sells', product: goods[0] };
   const changes = goods.filter((g) => g.change !== null);
   const total = changes.reduce((all, g) => all + g.change, 0);
   const all = known.reduce((sum, g) => sum + g.profit, 0);
   if (before?.basis === 'last year' && Math.abs(total) > all * 0.05) {
     const first = [...changes].sort((a, b) => (total < 0 ? a.change - b.change : b.change - a.change))[0];
     if (first.change / total >= 0.3)
-      return `${first.name} ${total < 0 ? 'lost' : 'gained'} the most gross profit`;
+      return {
+        title: `${first.name} ${total < 0 ? 'lost' : 'gained'} the most gross profit`,
+        product: first,
+      };
   }
-  return `${known[0].name} earns the most`;
+  return { title: `${known[0].name} earns the most`, product: known[0] };
 }
 
 /** Things worth knowing about one product. */
@@ -62,13 +66,14 @@ export function productsPage(shop, state, refresh) {
   const period = shop.periods(state.kind).at(-1 - state.back);
   const before = shop.compare(period);
   const goods = shop.products(period, before);
+  const first = goods.length ? finding(goods, before) : null;
   const head = make(
     'div',
     { class: 'head' },
     make(
       'div',
       null,
-      make('h2', null, goods.length ? title(goods, before) : 'Nothing was sold in this time'),
+      make('h2', null, first?.title ?? 'Nothing was sold in this time'),
       make('p', { class: 'soft' }, basis(period, before)),
     ),
     periodPicker(shop, state, (kind, back, focus) => refresh({ kind, back }, focus)),
@@ -78,8 +83,7 @@ export function productsPage(shop, state, refresh) {
   const topChange = Math.max(...goods.map((g) => Math.abs(g.change ?? 0)), 1);
   const compared = goods.some((g) => g.change !== null);
   const than = before?.basis === 'last year' ? 'Change on last year' : 'Change on the time before';
-  const largest = [...goods].sort((a, b) => Math.abs(b.change ?? 0) - Math.abs(a.change ?? 0))[0];
-  const chosen = goods.find((g) => g.name === state.product) ?? (compared ? largest : goods[0]);
+  const chosen = goods.find((g) => g.name === state.product) ?? first.product;
   const shown = state.all ? goods : goods.slice(0, SHOWN);
   if (!shown.includes(chosen)) shown.push(chosen);
   const everything = goods.reduce((all, g) => all + (g.profit ?? 0), 0);

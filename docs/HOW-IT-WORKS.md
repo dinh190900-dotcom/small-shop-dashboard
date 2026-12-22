@@ -13,17 +13,18 @@ dist/      the finished page
 
 Sheets and columns are found by name, in any order. Only **Sales** and **Purchases** are needed.
 
-| Sheet         | Columns (**needed**)                                                  |
-| ------------- | --------------------------------------------------------------------- |
-| Settings      | Shop, currency, today, and three limits for warnings                  |
-| **Sales**     | **Date**, Time, Receipt, **Product**, Option, **Quantity**, **Price** |
-| **Purchases** | **Date**, **Item**, **Amount**, **Cost**, Supplier, Best before       |
-| Products      | **Product**, Option, Group, Price                                     |
-| Items         | **Item**, Unit, Supplier, Days to deliver                             |
-| Recipes       | **Product**, Option, **Item**, **Amount for one**                     |
-| Waste         | **Date**, **Item**, **Amount**, Reason                                |
-| Stock counts  | **Date**, **Item**, **Counted**                                       |
-| Events        | **Date**, **Event**                                                   |
+| Sheet         | Columns (**needed**)                                                              |
+| ------------- | --------------------------------------------------------------------------------- |
+| Settings      | Shop, currency, today, the sales tax in the prices, and three limits for warnings |
+| **Sales**     | **Date**, Time, Receipt, **Product**, Option, **Quantity**, **Price**             |
+| **Purchases** | **Date**, **Item**, **Amount**, **Cost**, Supplier, Best before                   |
+| Products      | **Product**, Option, Group, Price                                                 |
+| Items         | **Item**, Unit, Supplier, Days to deliver                                         |
+| Recipes       | **Product**, Option, **Item**, **Amount for one**                                 |
+| Waste         | **Date**, **Item**, **Amount**, Reason                                            |
+| Stock counts  | **Date**, **Item**, **Counted**                                                   |
+| Costs         | **Cost**, **A month**                                                             |
+| Events        | **Date**, **Event**                                                               |
 
 A product without a recipe is sold as it was bought: “Rain jacket” with the option “Navy, L” is the item “Rain jacket, Navy, L”. A sale below zero is a refund, and the goods go back on the shelf.
 
@@ -33,6 +34,8 @@ A product without a recipe is sold as it was bought: “Rain jacket” with the 
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Net sales        | Quantity times price, less refunds                                                                                                                                                                                                                                                                             |
 | Gross profit     | Net sales less the cost of the goods in them, at the price of the last delivery before each sale. Waste, wages, rent and tax are not taken off. Sales with an unknown cost are left out, and the page says so                                                                                                  |
+| After all costs  | Gross profit of a month or quarter, less what was thrown away, less the sheet Costs for the whole of it. Before the end of the month: the day that paid them, or what is still missing. Tax on the profit is not taken off                                                                                     |
+| Sales tax        | Taken out of every price when the sheet Settings gives a rate. Without a rate the prices are used as they are, and “About this file” says so                                                                                                                                                                   |
 | Beside last year | The same dates a year earlier. A week is compared with the week 364 days before, so the weekdays match. When the weekdays of a month change the result, the page adds a line about it                                                                                                                          |
 | Green or red     | Only when the change is more than chance: 1.3 times the square root of all squared differences between single receipts and their average, in both times. Otherwise the change is grey, and the page says that it can be chance. A change below 2% is called “about the same”                                   |
 | Why it changed   | Customers: change in receipts times last year's profit on a receipt. Spend: change in the average receipt at last year's margin. Margin: the rest. The three add up to the change                                                                                                                              |

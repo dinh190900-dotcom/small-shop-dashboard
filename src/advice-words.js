@@ -271,7 +271,9 @@ export function answerWords(card, given, shop) {
   const { exact } = writers(shop);
   return {
     ordered: `This page orders nothing, so please send this to the supplier. From ${dayMonth(card.check ?? 0)} it says what came of it.`,
-    enough: 'If it is already here, add the delivery or a count to your file. This is quiet for five weeks.',
+    enough: `If it is already here, add the delivery or a count to your file. This is quiet ${
+      card.kind === 'big day' ? `until ${dayMonth(card.event.date)}` : 'for five weeks'
+    }.`,
     never: 'This will not be suggested again.',
     asked: 'This is quiet for four weeks.',
     nobody: 'Then there is nothing to change. The question comes back in a year.',
@@ -280,8 +282,7 @@ export function answerWords(card, given, shop) {
 }
 
 /** The order as a message, one for each supplier. */
-export function orderMessage(card) {
-  const list = card.goods ?? [card];
+export function orderMessage(list) {
   const suppliers = [...new Set(list.map((g) => g.item.supplier))];
   return suppliers
     .map((name) => {

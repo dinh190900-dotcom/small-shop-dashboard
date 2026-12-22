@@ -332,3 +332,39 @@ test('days and words', () => {
   );
   assert.deepEqual(ticks(8069), [0, 2500, 5000, 7500, 10000]);
 });
+
+test('rent and wages: the day that paid them, and what is still missing', () => {
+  const Sales = [
+    ['Date', 'Receipt', 'Product', 'Quantity', 'Price'],
+    ...Array.from({ length: 20 }, (_, i) => [day(1 + i), `R${i}`, 'Pie', 1, 5]),
+  ];
+  const Purchases = [
+    ['Date', 'Item', 'Amount', 'Cost'],
+    [day(1), 'Pie', 30, 60],
+  ];
+  const costs = (month) =>
+    tiny({
+      Sales,
+      Purchases,
+      Costs: [
+        ['Cost', 'A month'],
+        ['Rent', month],
+      ],
+    });
+  const march = costs(30).periods('month').at(-1); // 20 pies that leave 3 each
+  const paid = costs(30).afterCosts(march);
+  assert.deepEqual([paid.left, paid.paidOn], [30, day(10)]);
+  const short = costs(100).afterCosts(march);
+  assert.deepEqual([short.left, short.paidOn], [-40, null]);
+  assert.equal(costs(30).afterCosts({ ...march, kind: 'week' }), null);
+  assert.equal(tiny({ Sales, Purchases }).afterCosts(march), null);
+});
+
+test('sales tax is taken out of the prices', () => {
+  const plain = tiny().periods('month').at(-1);
+  const taxed = tiny({}, [['Sales tax in prices (%)', 25]])
+    .periods('month')
+    .at(-1);
+  assert.ok(Math.abs(taxed.revenue - plain.revenue / 1.25) < 1e-9);
+  assert.equal(taxed.cost, plain.cost);
+});

@@ -1,7 +1,7 @@
 """Catnap Coffee: one tab a month, typed by hand, with a total under every day."""
 import re
 
-from tools import Names, check_costs, drop_repeats, read_amount, read_date, read_number, tidy
+from tools import Names, check_costs, drop_repeats, read_amount, read_costs, read_date, read_number, tidy
 
 SPELLINGS = {
     "Latte": ["late", "cafe latte"],
@@ -110,4 +110,5 @@ def clean(book, log):
              for who, item, days in book["suppliers"].iter_rows(min_row=2, values_only=True)]
     return {"settings": SETTINGS, "products": products, "items": items, "recipes": recipes,
             "purchases": read_purchases(book, units, log), "sales": read_sales(book, products, log),
-            "waste": read_waste(book, units, log), "events": EVENTS}
+            "waste": read_waste(book, units, log), "costs": read_costs(book["to pay"], log),
+            "events": EVENTS}

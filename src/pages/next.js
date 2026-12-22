@@ -80,8 +80,8 @@ function yourAnswers(shop, refresh) {
 }
 
 /** The order as text, ready to send. */
-function message(card) {
-  const text = orderMessage(card);
+export function message(list) {
+  const text = orderMessage(list);
   const copy = async ({ currentTarget: button }) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -114,7 +114,7 @@ function response({ card, given }, shop, refresh) {
     'div',
     { class: 'answered said', tabindex: -1 },
     make('p', { role: 'status' }, answerWords(card, given, shop), ' ', textButton('Undo', undo)),
-    given === 'ordered' && message(card),
+    given === 'ordered' && message(card.goods ?? [card]),
     given === 'paid' && payBox(card, shop),
   );
 }

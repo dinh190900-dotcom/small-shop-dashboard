@@ -1,7 +1,7 @@
 """Plain Thread: two tills that overlap for a week, refunds kept apart, and sizes spread over columns."""
 import re
 
-from tools import check_costs, drop_repeats, read_date, read_number, tidy
+from tools import check_costs, drop_repeats, read_costs, read_date, read_number, tidy
 
 SIZES = {"small": "S", "medium": "M", "med": "M", "large": "L", "x-large": "XL"}
 SETTINGS = {"Shop": "Plain Thread", "Currency": "€", "Today": "2026-12-20", "Slow stock after (days)": 60, "Price rise to mention (%)": 6}
@@ -87,4 +87,5 @@ def clean(book, log):
     return {"settings": SETTINGS, "products": products, "recipes": [], "purchases": purchases, "sales": sales, "waste": [],
             "items": [{"name": item, "unit": "piece", "supplier": by_name[item.split(", ")[0]]["supplier"],
                        "lead": by_name[item.split(", ")[0]]["lead"]} for item in items],
+            "costs": read_costs(book["Overheads"], log),
             "events": [(when.date().isoformat(), tidy(what)) for when, what in book["Sales days"].iter_rows(min_row=2, values_only=True)]}

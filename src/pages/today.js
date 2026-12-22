@@ -1,10 +1,10 @@
 // Today: is anything wrong, and what comes first?
 
-import { fewColumns } from '../charts.js';
-import { dayMonth, parts, plainDate, shortDate } from '../days.js';
+import { COLOURS, salesColumns } from '../charts.js';
+import { shortDate, weekday, WEEKDAYS } from '../days.js';
 import { make } from '../dom.js';
-import { lastDayFinding, todoList, orderCost, toOrder } from '../findings.js';
-import { against, card, link, live, tile, tiles } from '../parts.js';
+import { orderCost, todoList, toOrder, weekTitle } from '../findings.js';
+import { against, card, legend, link, live, tile, tiles } from '../parts.js';
 import { many, money } from '../words.js';
 import { nextCard } from './next.js';
 import { orderLegend, orderList } from './stock.js';
@@ -13,26 +13,20 @@ const LEVELS = { now: 'Now', soon: 'Soon', look: 'Check' };
 
 export function todayPage(shop, state, refresh) {
   const { currency } = shop.settings;
-  const days = shop.lastDay();
-  const last = days.at(-1);
-  const found = lastDayFinding(days, currency);
+  const day = shop.between(shop.known, shop.known);
+  const yearAgo = shop.between(shop.known - 364, shop.known - 364);
+  const weeks = shop
+    .periods('week')
+    .slice(-8)
+    .map((period) => ({ period, before: shop.compare(period) }))
+    .map(({ period, before }) => ({ period, before: before?.basis === 'last year' ? before : null }));
+  const week = weeks.at(-1);
   const month = shop.periods('month').at(-1);
   const before = shop.compare(month);
   const orders = toOrder(shop);
   const next = nextCard(shop, state, refresh);
   const todo = todoList(shop, next.card);
-  const yearAgo = shop.between(last.day - 364, last.day - 364);
-  const small = days.length > 2;
-  const columns = (narrow) =>
-    days.map((d, i) => ({
-      name: narrow ? String(parts(d.day).date) : dayMonth(d.day),
-      long: plainDate(d.day),
-      value: d.revenue,
-      label: narrow && i < days.length - 1 ? '' : money(d.revenue, currency),
-      words: money(d.revenue, currency),
-      soft: 'net sales',
-      strong: i === days.length - 1,
-    }));
+  const small = weeks.length > 2;
   return [
     next.element,
     card(
@@ -43,7 +37,7 @@ export function todayPage(shop, state, refresh) {
         ? make(
             'ol',
             { class: 'todo' },
-            todo.map(({ level, page, title, note }) =>
+            todo.map(({ level, page, title, note, part }) =>
               make(
                 'li',
                 null,
@@ -51,7 +45,7 @@ export function todayPage(shop, state, refresh) {
                 make(
                   'div',
                   null,
-                  make('a', { href: `#${page}`, 'data-page': page }, title),
+                  make('a', { href: `#${page}`, 'data-page': page, 'data-part': part ?? null }, title),
                   make('span', null, note),
                 ),
               ),
@@ -61,10 +55,10 @@ export function todayPage(shop, state, refresh) {
     ),
     tiles(
       tile(
-        shortDate(last.day),
-        money(last.revenue, currency),
+        shortDate(shop.known),
+        money(day.revenue, currency),
         yearAgo.revenue > 0
-          ? `Same ${found.name} last year ${money(yearAgo.revenue, currency)}`
+          ? `Same ${WEEKDAYS[weekday(shop.known)]} last year ${money(yearAgo.revenue, currency)}`
           : 'The last day with sales',
       ),
       tile(
@@ -88,9 +82,15 @@ export function todayPage(shop, state, refresh) {
     small &&
       card(
         'five',
-        found.title,
-        `Net sales on each ${found.name}, up to ${dayMonth(last.day)}`,
-        live((width) => fewColumns(columns(width < 400), 'Net sales on this weekday', width, 230)),
+        weekTitle(week.period, week.before),
+        'Net sales by week. Choose a column to see more.',
+        week.before && legend(['line', COLOURS.ink, 'Same week last year']),
+        live((width) =>
+          salesColumns(weeks, weeks.length - 1, 'week', currency, width, (i) => {
+            refresh({ kind: 'week', back: weeks.length - 1 - i });
+            location.hash = `${location.hash.split('/')[0] || '#'}/sales`;
+          }),
+        ),
       ),
     card(
       small ? 'seven' : 'twelve',

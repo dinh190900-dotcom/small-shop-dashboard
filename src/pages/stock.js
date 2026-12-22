@@ -6,7 +6,8 @@ import { dayMonth, nameOfMonth, shortDate } from '../days.js';
 import { make } from '../dom.js';
 import { dearer, lasts, leftOver, resting, orderCost, toOrder } from '../findings.js';
 import { card, legend, live, tile, tiles } from '../parts.js';
-import { amount, many, money, percent } from '../words.js';
+import { amount, many, money, number, percent } from '../words.js';
+import { message } from './next.js';
 import { addTip } from '../tip.js';
 
 const DAYS = 28;
@@ -55,8 +56,27 @@ export const orderLegend = (shop) =>
     ['upright', COLOURS.ink, 'A delivery takes this long'],
   );
 
-export function orderList(shop, limit) {
+/** Where the amount comes from. */
+function whyThis({ order, unit }, event) {
+  const { kind, expected, short, daily, days, here, pack } = order.reason;
+  const packs = pack > 1 ? `, bought in ${number(pack)}s` : '';
+  if (kind === 'left off') return `${number(expected)} should sell before the next delivery${packs}`;
+  if (kind === 'big day') return `${amount(short, unit)} missing for ${event.name}${packs}`;
+  return `${amount(daily * 7, unit)} a week, for ${many(days, 'day')}, less ${amount(here, unit)} here${packs}`;
+}
+
+/** Everything to order as messages, one for each supplier. */
+const listCard = (orders) =>
+  make(
+    'details',
+    { class: 'sums list' },
+    make('summary', null, 'The order as a message to each supplier'),
+    message(orders.map((item) => ({ item, amount: item.order.amount }))),
+  );
+
+export function orderList(shop, limit, reasons = false) {
   const list = byNeed(shop).slice(0, limit);
+  const orders = toOrder(shop);
   return make(
     'ul',
     { class: 'runway' },
@@ -93,7 +113,13 @@ export function orderList(shop, limit) {
           lasts(item),
           item.daysLeft > 0 && item.spoils > 0.5 && make('small', null, 'then too old'),
         ),
-        make('div', { class: 'advice' }, make('b', null, what), make('span', null, why)),
+        make(
+          'div',
+          { class: 'advice' },
+          make('b', null, what),
+          make('span', null, why),
+          reasons && orders.includes(item) && make('span', null, whyThis(item, shop.event)),
+        ),
       );
     }),
   );
@@ -175,7 +201,7 @@ function clearCard(shop) {
   const list = [...over, ...slow, ...season];
   if (!list.length) return null;
   return card(
-    'side',
+    'side at-clear',
     over.length || slow.length ? 'Use up or clear' : 'Waiting for the season',
     'Cost of the goods',
     lines(list.slice(0, 5)),
@@ -216,7 +242,7 @@ function dearerCard(shop) {
   const list = dearer(shop);
   if (!list.length) return null;
   return card(
-    'side',
+    'side at-dearer',
     `${list[0].name} cost ${percent(list[0].share)} more`,
     'Supplier prices against two to six months ago',
     lines(
@@ -275,7 +301,8 @@ export function stockPage(shop, state, refresh) {
           : 'Nothing runs out before a delivery',
       `How long the goods last, from today to ${DAYS} days. Orders already on the way are not in the file.`,
       orderLegend(shop),
-      orderList(shop, state.allStock ? list.length : Math.max(SHOWN, orders.length)),
+      orderList(shop, state.allStock ? list.length : Math.max(SHOWN, orders.length), true),
+      orders.length > 0 && listCard(orders),
       list.length > SHOWN &&
         make(
           'button',

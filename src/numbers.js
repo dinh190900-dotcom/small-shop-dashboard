@@ -269,16 +269,6 @@ export function analyse(shop) {
     };
   }
 
-  /** The last day with sales beside the same weekday in the weeks before it. */
-  function lastDay() {
-    const list = [];
-    for (let day = lastSale; day >= firstSale && list.length < 8; day -= 7) {
-      const total = between(day, day);
-      if (total.openDays) list.unshift({ day, revenue: total.revenue, receipts: total.receipts });
-    }
-    return list;
-  }
-
   function losses(from, to) {
     const found = new Map();
     for (const row of wasteLines.filter((r) => r.date >= from && r.date <= to)) {
@@ -298,6 +288,21 @@ export function analyse(shop) {
       .sort((a, b) => b.cost - a.cost);
   }
 
+  /** What a month or quarter leaves after the bills that come every month. Before its end, the day that paid them. */
+  function afterCosts(period) {
+    if (!shop.costs.length || period.kind === 'week' || period.from < firstSale) return null;
+    const costs = shop.costs.map(({ name, month }) => ({
+      name,
+      amount: month * (period.kind === 'quarter' ? 3 : 1),
+    }));
+    const all = sum(costs, (cost) => cost.amount);
+    const earned = ({ profit, wasted }) => profit - wasted;
+    let paidOn = null;
+    for (let day = period.from; day <= period.to && paidOn === null; day++)
+      if (earned(between(period.from, day)) >= all) paidOn = day;
+    return { costs, all, left: earned(period) - all, paidOn };
+  }
+
   const months = periods('month');
   return {
     settings,
@@ -311,8 +316,8 @@ export function analyse(shop) {
     products,
     trend,
     rhythm,
-    lastDay,
     losses,
+    afterCosts,
     between,
     odd: oddRows(shop, stock, items, today),
     rowsRead: shop.sales.length + shop.purchases.length + shop.waste.length,

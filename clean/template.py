@@ -17,6 +17,7 @@ EXAMPLE = {
                   {"date": date(2026, 1, 3), "item": "Candle, Small", "amount": 10, "cost": 35, "supplier": "Wax & Co"}],
     "Waste": [{"date": date(2026, 1, 5), "item": "Apples", "amount": 0.3, "reason": "Bruised"}],
     "Stock counts": [{"date": date(2026, 1, 4), "item": "Apples", "counted": 4.8}],
+    "Costs": [{"name": "Rent", "month": 900}],
     "Events": [{"date": date(2026, 12, 24), "name": "Christmas"}],
 }
 HELP = [
@@ -27,6 +28,8 @@ HELP = [
     "Needed: Sales and Purchases. Every other sheet can be deleted, and its part of the dashboard disappears.",
     "Recipes: only for things you make. What you sell as you bought it needs no recipe,",
     "    but the item must have the same name: product Candle with option Small is the item “Candle, Small”.",
+    "Costs: what you pay every month, whatever you sell, such as rent and wages. Then Sales shows what is left after them.",
+    "Purchases: the cost without the tax that you get back.",
     "Refunds: a sale with a quantity below zero.",
     "Stock counts: count your stock once when you start. After that, count again whenever you like.",
 ]
@@ -41,5 +44,6 @@ if __name__ == "__main__":
     for title, columns in SHEETS.items():
         add_table(book, title, columns, EXAMPLE[title])
     add_settings(book, {"Shop": "Your shop", "Currency": "$", "Today": "", "Warn before best-before date (days)": 5,
-                        "Slow stock after (days)": 60, "Price rise to mention (%)": 8})
+                        "Slow stock after (days)": 60, "Price rise to mention (%)": 8,
+                        "Sales tax in prices (%)": 0})
     book.save(Path(__file__).parent.parent / "samples" / "template.xlsx")

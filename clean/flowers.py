@@ -2,7 +2,7 @@
 import re
 from datetime import date, datetime
 
-from tools import Names, drop_repeats, read_date, read_number, tidy, check_costs
+from tools import Names, check_costs, drop_repeats, read_costs, read_date, read_number, tidy
 
 SPELLINGS = {
     "Rose bouquet": ["roses bouquet", "rose bqt"], "Seasonal bouquet": ["seasonal", "seasonal bqt"],
@@ -99,4 +99,5 @@ def clean(book, log):
         events.append((read_date(when, log, "Events").isoformat(), name))
     return {"settings": SETTINGS, "products": products, "items": items, "recipes": recipes,
             "purchases": read_purchases(book, item_names, log),
-            "sales": read_sales(book, [p["name"] for p in products], log), "waste": waste, "events": events}
+            "sales": read_sales(book, [p["name"] for p in products], log), "waste": waste, "costs": read_costs(book["Bills"], log),
+            "events": events}

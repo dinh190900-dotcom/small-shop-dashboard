@@ -16,6 +16,14 @@ def names(shop):
     return products, items
 
 
+def fixed_costs(book, title, shop):
+    """The insurance is paid once a year, and the amounts are typed as text."""
+    sign = shop["settings"]["Currency"]
+    rows = [[c["name"].upper(), f"{sign} {c['month'] * 12:,}", "a year"] if c["name"] == "Insurance" else
+            [c["name"].lower(), f"{sign}{c['month']:,}", "a month"] for c in shop["costs"]]
+    sheet(book, title, [["what", "how much", "when"]] + rows)
+
+
 def sheet(book, title, rows):
     tab = book.create_sheet(title)
     for row in rows:
@@ -135,6 +143,7 @@ def cafe(shop):
     sheet(book, "menu", rows)
     sheet(book, "suppliers", [["who", "what", "days to come"]] +
           [[i["supplier"], i["name"], f"{i['lead']} days" if i["lead"] > 1 else "next day"] for i in shop["items"]])
+    fixed_costs(book, "to pay", shop)
     return book
 
 
@@ -202,6 +211,7 @@ def flowers(shop):
     sheet(book, "Growers", [["Item", "Counted in", "From", "Days to arrive"]] +
           [[i["name"], i["unit"], i["supplier"], i["lead"]] for i in shop["items"]])
     sheet(book, "dates", [["Big days"]] + [[f"{e['name']} {e['date']:%d/%m/%Y}"] for e in shop["events"]])
+    fixed_costs(book, "Bills", shop)
     return book
 
 
@@ -265,6 +275,7 @@ def clothes(shop):
     codes = dict.fromkeys((p["id"].split("-")[1], p["option"].partition(COMMA)[0]) for p in shop["products"])
     sheet(book, "Colours", [["Code", "Colour"]] + [list(c) for c in codes])
     sheet(book, "Sales days", [["when", "what"]] + [[e["date"], e["name"]] for e in shop["events"]])
+    fixed_costs(book, "Overheads", shop)
     return book
 
 

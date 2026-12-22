@@ -166,5 +166,6 @@ class Shop:
             "recipes": [{"product": p[0], "item": item, "amount": amount}
                         for p in shop["products"] for item, amount in p[6].items()],
             "purchases": self.purchases, "sales": self.sales, "waste": self.waste,
+            "costs": [{"name": name, "month": amount} for name, amount in shop["costs"]],
             "events": [{"date": e[0], "name": e[1]} for e in shop["events"]],
         }

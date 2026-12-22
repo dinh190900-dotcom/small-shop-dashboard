@@ -33,7 +33,9 @@ export function answered(shop, topic, name) {
 
 /** given: 'ordered', 'enough' and so on; words: the button that was pressed. Gives false if nothing can be kept. */
 export function answer(shop, card, given, words) {
-  const until = given === 'ordered' ? card.check - 1 : shop.known + DAYS[given];
+  // A big day is soon over, so “already coming” counts only until then.
+  const dated = given === 'ordered' || (given === 'enough' && card.kind === 'big day');
+  const until = dated ? card.check - 1 : shop.known + DAYS[given];
   const entry = (name) => ({ topic: card.topic, name, given, words, until, day: shop.known });
   const added = card.about.map((name) => [id(card.topic, name), entry(name)]);
   return write(shop, { ...read(shop), ...Object.fromEntries(added) });

@@ -13,7 +13,7 @@ import { dayMonth, periodName, plainDate, WEEKDAYS } from '../days.js';
 import { make, table } from '../dom.js';
 import { reasons, reasonsTitle, salesTitle } from '../findings.js';
 import { against, basis, card, legend, link, live, periodPicker, tile, tiles } from '../parts.js';
-import { count, money, percent } from '../words.js';
+import { count, many, money, percent } from '../words.js';
 
 const SHOWN = { week: 13, month: 13, quarter: 6 };
 
@@ -29,10 +29,16 @@ function whyCard(shop, period, before) {
   const list = reasons(period, before);
   if (!list) return null; // the file does not hold the same days of a year earlier
   const total = period.profit - before.profit;
-  const same = Math.abs(total) < before.profit * 0.02;
+  if (Math.abs(total) < before.profit * 0.02) return null; // nothing to explain
+  // Fewer customers may only mean that what they wanted was not there.
+  const gone = shop.stock.filter((item) => item.emptyDays > 6).sort((a, b) => b.emptyDays - a.emptyDays)[0];
+  const missing =
+    total < 0 && gone && period.to === shop.known
+      ? `Part of it can be missing goods: ${gone.name} has been sold out for ${many(gone.emptyDays, 'day')}.`
+      : null;
   return card(
     'four',
-    same ? 'Gross profit hardly changed' : reasonsTitle(list, total),
+    reasonsTitle(list, total),
     `Gross profit was ${money(before.profit, currency)} last year, now ${money(period.profit, currency)}`,
     live((width) =>
       differences(
@@ -43,6 +49,7 @@ function whyCard(shop, period, before) {
         width,
       ),
     ),
+    missing && make('p', { class: 'note' }, missing),
     link('products', 'See which products'),
   );
 }
@@ -70,6 +77,50 @@ function runningCard(shop, period, before) {
     note,
     then && legend(['line', COLOURS.green, 'This year'], ['line dashed', COLOURS.dark, 'Last year']),
     live((width) => runningTotal(period, now, then, currency, width)),
+  );
+}
+
+/** Rent and wages have to be paid whatever is sold. */
+function costsCard(shop, period) {
+  const found = shop.afterCosts(period);
+  if (!found) return null;
+  const { currency } = shop.settings;
+  const cash = (value) => money(value, currency);
+  const { costs, left, paidOn } = found;
+  const name = periodName(period, period.kind);
+  const title = !period.partial
+    ? left >= 0
+      ? `${cash(left)} left after all costs`
+      : `${cash(-left)} short after all costs`
+    : left >= 0
+      ? `The bills of ${name} are paid since ${dayMonth(paidOn)}`
+      : `${cash(-left)} more pays the bills of ${name}`;
+  const steps = [
+    ['Gross profit', cash(period.profit)],
+    period.wasted > 0 && ['Thrown away', `−${cash(period.wasted)}`],
+    ...costs.map((cost) => [cost.name, `−${cash(cost.amount)}`]),
+    [
+      period.partial ? 'So far' : 'Left',
+      left < 0 ? `−${cash(-left)}` : cash(left),
+      left >= 0 ? 'good' : period.partial ? 'open' : 'bad',
+    ],
+  ].filter(Boolean);
+  return card(
+    'twelve',
+    title,
+    `The sheet Costs, for the whole ${period.kind}. Tax on the profit is not taken off.`,
+    make(
+      'dl',
+      { class: 'steps' },
+      steps.map(([what, value, tone]) =>
+        make(
+          'div',
+          { class: tone && 'end' },
+          make('dt', null, what),
+          make('dd', { class: tone || null }, value),
+        ),
+      ),
+    ),
   );
 }
 
@@ -152,6 +203,8 @@ export function salesPage(shop, state, refresh) {
     refresh({ back: all.length - 1 - start - i }, focus && '.period[aria-pressed=true]');
   const marginMoved = usable && Math.round((period.margin - before.margin) * 100);
 
+  const why = whyCard(shop, period, before);
+
   return [
     make(
       'div',
@@ -184,7 +237,7 @@ export function salesPage(shop, state, refresh) {
         ),
     ),
     card(
-      usable ? 'eight' : 'twelve',
+      why ? 'eight' : 'twelve',
       `Net sales by ${state.kind}`,
       'Choose a column to see that time.',
       list.some((entry) => entry.before) &&
@@ -202,7 +255,8 @@ export function salesPage(shop, state, refresh) {
         );
       }),
     ),
-    whyCard(shop, period, before),
+    why,
+    costsCard(shop, period),
     runningCard(shop, period, before),
     rhythmCard(shop),
     numbersTable(shop, state.kind),

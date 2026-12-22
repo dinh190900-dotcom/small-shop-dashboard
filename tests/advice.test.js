@@ -92,7 +92,7 @@ test('an answer counts for each item, and the lists follow it', async () => {
   const shop = analyse(await read('clothes'));
   const names = () => toOrder(shop).map((item) => item.name);
   const [card] = advice(shop).cards;
-  assert.match(orderMessage(card), /^North Knit: please send\n9 × Wool jumper, Grey, M\n\nLoom & Co/);
+  assert.match(orderMessage(card.goods), /^North Knit: please send\n9 × Wool jumper, Grey, M\n\nLoom & Co/);
   answer(shop, card, 'never', 'I stopped them');
   assert.equal(advice(shop).cards.length, 0);
   assert.ok(!names().includes('Wool jumper, Grey, M'));
