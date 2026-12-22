@@ -40,11 +40,9 @@ function orderDay(shop) {
 const LIMIT = 'We only have last year to compare.';
 
 /** How this year sells beside last year: the size itself or the other sizes, whichever is lower. */
-function pace({ lastYear, single, beside: { now, then }, slower, expected }) {
+function pace({ lastYear, single, beside: { now, then, from, to }, slower, expected }) {
   const start = `${number(lastYear)} sold in the same weeks last year${single ? `, without one sale of ${number(single)}` : ''}.`;
-  const who = slower
-    ? 'In the weeks before it ran out it sold'
-    : 'In the last six weeks the other sizes and colours sold';
+  const who = `From ${dayMonth(from)} to ${dayMonth(to)} ${slower ? 'it' : 'the other sizes and colours'} sold`;
   return expected >= lastYear
     ? `${start} ${who} about as many as last year or more (${count(now)}, was ${count(then)}).`
     : `${start} ${who} ${count(now)}, last year ${count(then)}: ${number(lastYear)} × ${count(now)} ÷ ${count(then)} makes ${expected}.`;
@@ -103,6 +101,7 @@ function leftOff(card, shop, arrives) {
         cash(half),
         and(list.map((g) => `${number(Math.floor(g.amount / 2))} × ${price(g.price)}`)),
       ],
+      ['At 30% off', cash(till * 0.7 - cost), 'You keep this if all of it sells at sale prices'],
     ],
     check: `Look again on ${dayMonth(card.check)}.`,
   };
@@ -161,7 +160,12 @@ function bigDay(card, shop) {
         cash(kept),
         `${number(missed)} × ${price(product.price)} = ${cash(card.till)}, minus the order${
           card.others > 0.005 ? ` and ${number(missed)} × ${exact(card.others)} of other goods` : ''
-        }`,
+        }${missed < product.pieces ? `. What you have makes the other ${number(product.pieces - missed)}` : ''}`,
+      ],
+      card.lately && [
+        'This month so far',
+        number(card.lately.now),
+        `${product.name}. Last year ${number(card.lately.then)} on the same days`,
       ],
     ].filter(Boolean),
     check: `Count what is left when you close on ${dayMonth(event.date)}. None left: you may have run out early, so order more next year. Much left: order less next year.`,
@@ -216,14 +220,12 @@ export function nothingWords(shop, { stale, unchecked }, { usual, ordered }) {
   const change = yearAgo ? month.revenue / yearAgo.revenue - 1 : 0;
   const shut = yearAgo && Math.abs(month.openDays - yearAgo.openDays) > 2;
   const title = ordered
-    ? 'That was the main job'
+    ? 'Nothing else is as big as that'
     : unchecked.length
       ? 'Nothing found in what I could check'
-      : change < -0.1 && !shut
-        ? 'No single job stands out'
-        : usual
-          ? 'Nothing new to decide, just the usual list'
-          : 'Nothing needs doing this week';
+      : usual
+        ? 'No big decision today, just the usual list'
+        : 'Nothing needs doing this week';
   const level =
     Math.abs(change) < 0.05 ? 'About level' : `${percent(Math.abs(change))} ${change > 0 ? 'more' : 'less'}`;
   const beside = yearAgo
@@ -233,7 +235,7 @@ export function nothingWords(shop, { stale, unchecked }, { usual, ordered }) {
     : '. We can’t compare with last year yet.';
   return {
     title,
-    step: `${cash(month.revenue)} in the till this month${beside}`,
+    step: `${cash(month.revenue)} net sales this month${beside}`,
     unchecked: unchecked.length ? `I couldn’t check ${and(unchecked)}.` : null,
   };
 }
@@ -268,13 +270,34 @@ export function questionWords(quiet, shop) {
 export function answerWords(card, given, shop) {
   const { exact } = writers(shop);
   return {
-    ordered: `Good. This page orders nothing, so please tell the supplier. From ${dayMonth(card.check ?? 0)} it says what came of it.`,
-    enough: 'Then a delivery or a count is missing in your file. This is quiet for five weeks.',
+    ordered: `This page orders nothing, so please send this to the supplier. From ${dayMonth(card.check ?? 0)} it says what came of it.`,
+    enough: 'If it is already here, add the delivery or a count to your file. This is quiet for five weeks.',
     never: 'This will not be suggested again.',
     asked: 'This is quiet for four weeks.',
     nobody: 'Then there is nothing to change. The question comes back in a year.',
-    paid: `Compare one hour’s pay with ${exact(card.each ?? 0)}. Ask them and the customers of those hours first.`,
+    paid: `Those hours leave ${exact(card.each ?? 0)} each to pay someone.`,
   }[given];
+}
+
+/** The order as a message, one for each supplier. */
+export function orderMessage(card) {
+  const list = card.goods ?? [card];
+  const suppliers = [...new Set(list.map((g) => g.item.supplier))];
+  return suppliers
+    .map((name) => {
+      const lines = list.filter((g) => g.item.supplier === name).map((g) => goods(g.amount, g.item));
+      return [name ? `${name}: please send` : 'Please send', ...lines].join('\n');
+    })
+    .join('\n\n');
+}
+
+/** What the quiet hours cost in a week, once the owner has said what an hour of work costs. */
+export function payWords(quiet, pay, shop) {
+  const { cash } = writers(shop);
+  const hours = (quiet.last - quiet.first + 1) * (quiet.to - quiet.from);
+  const week = (pay - quiet.each) * hours;
+  if (week <= 0) return 'Then those hours pay for themselves. Nothing to change.';
+  return `Then those ${hours} hours cost you about ${cash(week)} a week. Try it before you decide: for two weeks, ask everyone who comes then whether an earlier time would do. If most say yes, close earlier for a month and look at the sales again.`;
 }
 
 export function outcomeWords({ given, item, bought, cost, sold, till }, shop) {

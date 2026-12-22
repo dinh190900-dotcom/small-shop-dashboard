@@ -1,6 +1,14 @@
 // The first thing on the page Today: the one job that is worth doing next.
 
-import { answerWords, cardWords, nothingWords, outcomeWords, questionWords } from '../advice-words.js';
+import {
+  answerWords,
+  cardWords,
+  nothingWords,
+  orderMessage,
+  outcomeWords,
+  payWords,
+  questionWords,
+} from '../advice-words.js';
 import { advice, outcomes } from '../advice.js';
 import { allAnswers, answer, forget } from '../answers.js';
 import { dayMonth } from '../days.js';
@@ -38,6 +46,8 @@ const buttons = (list, onAnswer) =>
   );
 const textButton = (words, onclick) => make('button', { type: 'button', class: 'undo', onclick }, words);
 
+const BLOCKED = 'This browser does not let the page remember that, so the card stays.';
+
 /** What came of earlier orders. */
 const results = (shop, refresh) =>
   outcomes(shop).map((outcome) => {
@@ -69,17 +79,57 @@ function yourAnswers(shop, refresh) {
   );
 }
 
+/** The order as text, ready to send. */
+function message(card) {
+  const text = orderMessage(card);
+  const copy = async ({ currentTarget: button }) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = 'Copied';
+    } catch {
+      button.textContent = 'Please select and copy the text';
+    }
+  };
+  return [make('pre', null, text), textButton('Copy', copy)];
+}
+
+/** What an hour of work costs is not in the file. Once it is typed in, the page can finish the sum. */
+function payBox(quiet, shop) {
+  const result = make('p', { role: 'status' });
+  const work = ({ target }) => {
+    const pay = Number(target.value.replace(',', '.'));
+    result.textContent = pay > 0 ? payWords(quiet, pay, shop) : '';
+  };
+  const box = make('input', { type: 'text', inputmode: 'decimal', size: 6, oninput: work });
+  return [make('label', null, `One hour’s pay, all costs in (${shop.settings.currency}) `, box), result];
+}
+
+/** What the page says after a button was pressed. */
+function response({ card, given }, shop, refresh) {
+  const undo = () => {
+    for (const name of card.about) forget(shop, { topic: card.topic, name });
+    refresh({ said: null }, '.answers button');
+  };
+  return make(
+    'div',
+    { class: 'answered said', tabindex: -1 },
+    make('p', { role: 'status' }, answerWords(card, given, shop), ' ', textButton('Undo', undo)),
+    given === 'ordered' && message(card),
+    given === 'paid' && payBox(card, shop),
+  );
+}
+
 export function nextCard(shop, state, refresh) {
   const found = advice(shop);
   const [card] = found.cards;
   const respond = (about) => (given, words) => {
-    const said = answer(shop, about, given, words)
-      ? answerWords(about, given, shop)
-      : 'This browser does not let the page remember that, so the card stays.';
-    refresh({ said, ordered: given === 'ordered' }, '.said');
+    if (answer(shop, about, given, words)) refresh({ said: { card: about, given } }, '.said');
+    else refresh({ said: 'blocked' }, '.said');
   };
   const parts = [
-    state.said && make('p', { class: 'answered said', role: 'status', tabindex: -1 }, state.said),
+    state.said === 'blocked'
+      ? make('p', { class: 'answered said', role: 'status', tabindex: -1 }, BLOCKED)
+      : state.said && response(state.said, shop, refresh),
   ];
   const head = (words) => [
     make('p', { class: 'eyebrow' }, 'What to do next', words.when && make('span', null, words.when)),
@@ -96,7 +146,7 @@ export function nextCard(shop, state, refresh) {
       sums(words.sums, words.check),
     );
   } else {
-    const ordered = state.said && state.ordered;
+    const ordered = state.said?.given === 'ordered';
     const words = nothingWords(shop, found, { usual: todoList(shop).length > 0, ordered });
     parts.push(head(words), words.unchecked && make('p', { class: 'soft' }, words.unchecked));
     if (found.question) {

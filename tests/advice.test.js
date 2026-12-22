@@ -2,7 +2,14 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { beforeEach, test } from 'node:test';
-import { cardWords, nothingWords, outcomeWords, questionWords } from '../src/advice-words.js';
+import {
+  cardWords,
+  nothingWords,
+  orderMessage,
+  outcomeWords,
+  payWords,
+  questionWords,
+} from '../src/advice-words.js';
 import { advice, outcomes } from '../src/advice.js';
 import { answer, allAnswers, forget } from '../src/answers.js';
 import { makeDay, plainDate } from '../src/days.js';
@@ -38,7 +45,7 @@ test('clothes: sizes that were left off the deliveries, with the sums', async ()
     words.figures.map(([, value]) => value),
     ['€380', '€619', 'The order is paid'],
   );
-  assert.match(words.sums[1][2], /^12 sold .* 12 × 1\d ÷ 23 makes 9\.$/);
+  assert.match(words.sums[1][2], /^12 sold .* it sold 18, last year 23: 12 × 18 ÷ 23 makes 9\.$/);
   assert.match(words.sums[2][2], /14 × 109 ÷ 126 makes 12\.$/);
 });
 
@@ -58,6 +65,9 @@ test('café: nothing to decide, and a question about quiet evenings', async () =
   assert.deepEqual(found.cards, []);
   assert.equal(nothingWords(shop, found, { usual: false }).title, 'Nothing needs doing this week');
   assert.match(questionWords(found.question, shop).step, /^On 10 of the last 48 such evenings/);
+  // Eight hours a week that leave 4.78 each, for someone who costs 12: (12 - 4.78) × 8 = 58
+  assert.match(payWords(found.question, 12, shop), /8 hours cost you about \$58 a week/);
+  assert.match(payWords(found.question, 4, shop), /pay for themselves/);
 });
 
 test('the grey jumper was missed on 3 November, while five were left', async () => {
@@ -82,6 +92,7 @@ test('an answer counts for each item, and the lists follow it', async () => {
   const shop = analyse(await read('clothes'));
   const names = () => toOrder(shop).map((item) => item.name);
   const [card] = advice(shop).cards;
+  assert.match(orderMessage(card), /^North Knit: please send\n9 × Wool jumper, Grey, M\n\nLoom & Co/);
   answer(shop, card, 'never', 'I stopped them');
   assert.equal(advice(shop).cards.length, 0);
   assert.ok(!names().includes('Wool jumper, Grey, M'));

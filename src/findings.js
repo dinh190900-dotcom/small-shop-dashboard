@@ -76,7 +76,8 @@ export function lastDayFinding(list, currency) {
   if (others.length < 3) return { title: `${name}: ${money(last.revenue, currency)}`, word: '', name };
   const [low, high] = [Math.min(...others), Math.max(...others)];
   const word = last.revenue > high ? 'Best' : last.revenue < low ? 'Weakest' : 'Normal';
-  const title = word === 'Normal' ? `A normal ${name}` : `${word} ${name} in ${list.length} weeks`;
+  const title =
+    word === 'Normal' ? `${name} was like the weeks before` : `${word} ${name} in ${list.length} weeks`;
   return { title, word, name, low, high };
 }
 
@@ -129,6 +130,9 @@ export function resting(shop, kind) {
   return [...found.values()].sort((a, b) => b.value - a.value);
 }
 
+/** Whole amounts are added, so that the sum agrees with the lines above it. */
+export const orderCost = (orders) => sum(orders, (item) => Math.round(item.order.cost));
+
 const andMore = (list) => (list.length > 1 ? ` and ${list.length - 1} more` : '');
 
 /** The few things that cannot wait. Each kind of trouble gets one line, the most urgent first. */
@@ -142,7 +146,7 @@ export function todoList(shop, card = null) {
   const past = left.filter(({ lot }) => lot.past);
   if (past.length) {
     const [{ item, lot }] = past;
-    const note = `${amount(lot.amount, item.unit)} had to be used by ${dayMonth(lot.bestBefore)}`;
+    const note = `${amount(lot.amount, item.unit)} was good until ${dayMonth(lot.bestBefore)}. Is it still on sale?`;
     add('now', 'stock', `Check ${item.name}${andMore(past)}`, note);
   }
   const minus = stock.filter((item) => item.minus);
@@ -158,10 +162,7 @@ export function todoList(shop, card = null) {
       orders.some((o) => o.order.late) ? 'now' : 'soon',
       'stock',
       `Order ${item.name}${andMore(orders)}`,
-      `${why}. About ${money(
-        sum(orders, (o) => o.order.cost),
-        currency,
-      )} in all`,
+      `${why}. About ${money(orderCost(orders), currency)} in all`,
     );
   }
 
@@ -177,7 +178,7 @@ export function todoList(shop, card = null) {
   if (soon.length) {
     const [{ item, lot, worth }] = soon;
     const when = lot.bestBefore === today ? 'today' : `by ${shortDate(lot.bestBefore)}`;
-    const note = `About ${amount(lot.tooMuch, item.unit)} would be left over, worth ${money(worth, currency)}`;
+    const note = `About ${amount(lot.tooMuch, item.unit)} would go off, worth ${money(worth, currency)}`;
     add('soon', 'stock', `Use up ${item.name} ${when}${andMore(soon)}`, note);
   }
 

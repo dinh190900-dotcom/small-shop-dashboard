@@ -3,7 +3,7 @@
 import { fewColumns } from '../charts.js';
 import { dayMonth, parts, plainDate, shortDate } from '../days.js';
 import { make } from '../dom.js';
-import { lastDayFinding, todoList, toOrder } from '../findings.js';
+import { lastDayFinding, todoList, orderCost, toOrder } from '../findings.js';
 import { against, card, link, live, tile, tiles } from '../parts.js';
 import { many, money } from '../words.js';
 import { nextCard } from './next.js';
@@ -79,12 +79,7 @@ export function todayPage(shop, state, refresh) {
       ),
       tile(
         'To order',
-        orders.length
-          ? money(
-              orders.reduce((all, o) => all + o.order.cost, 0),
-              currency,
-            )
-          : 'Nothing',
+        orders.length ? money(orderCost(orders), currency) : 'Nothing',
         orders.length
           ? `${many(orders.length, 'item')}${next.card?.cost ? `, with the ${next.card.about.length > 1 ? next.card.about.length : 'one'} above` : ''}`
           : 'No goods run out soon',

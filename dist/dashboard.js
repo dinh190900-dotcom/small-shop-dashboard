@@ -728,8 +728,8 @@
     return days >= open2.usual * (to - from + 1) * 0.8;
   }
   function bothYears(items, from, to, { open: open2, first }) {
-    const found = { now: 0, then: 0, days: 0 };
-    for (let day = Math.max(from, first + 364); day <= to; day++) {
+    const found = { now: 0, then: 0, days: 0, from: Math.max(from, first + 364), to };
+    for (let day = found.from; day <= to; day++) {
       if (!open2.days.has(day) || !open2.days.has(day - 364)) continue;
       found.days++;
       found.now += sum(items, (item) => item.used.get(day) ?? 0);
@@ -974,7 +974,7 @@
     if (others.length < 3) return { title: `${name}: ${money(last.revenue, currency)}`, word: "", name };
     const [low, high] = [Math.min(...others), Math.max(...others)];
     const word = last.revenue > high ? "Best" : last.revenue < low ? "Weakest" : "Normal";
-    const title2 = word === "Normal" ? `A normal ${name}` : `${word} ${name} in ${list.length} weeks`;
+    const title2 = word === "Normal" ? `${name} was like the weeks before` : `${word} ${name} in ${list.length} weeks`;
     return { title: title2, word, name, low, high };
   }
   var lasts = (item) => {
@@ -1009,6 +1009,7 @@
     }
     return [...found.values()].sort((a, b) => b.value - a.value);
   }
+  var orderCost = (orders) => sum2(orders, (item) => Math.round(item.order.cost));
   var andMore = (list) => list.length > 1 ? ` and ${list.length - 1} more` : "";
   function todoList(shop2, card2 = null) {
     const { settings, stock } = shop2;
@@ -1019,7 +1020,7 @@
     const past = left.filter(({ lot }) => lot.past);
     if (past.length) {
       const [{ item, lot }] = past;
-      const note = `${amount(lot.amount, item.unit)} had to be used by ${dayMonth(lot.bestBefore)}`;
+      const note = `${amount(lot.amount, item.unit)} was good until ${dayMonth(lot.bestBefore)}. Is it still on sale?`;
       add("now", "stock", `Check ${item.name}${andMore(past)}`, note);
     }
     const minus = stock.filter((item) => item.minus);
@@ -1033,10 +1034,7 @@
         orders.some((o) => o.order.late) ? "now" : "soon",
         "stock",
         `Order ${item.name}${andMore(orders)}`,
-        `${why}. About ${money(
-          sum2(orders, (o) => o.order.cost),
-          currency
-        )} in all`
+        `${why}. About ${money(orderCost(orders), currency)} in all`
       );
     }
     const month = shop2.periods("month").at(-1);
@@ -1050,7 +1048,7 @@
     if (soon.length) {
       const [{ item, lot, worth }] = soon;
       const when = lot.bestBefore === today ? "today" : `by ${shortDate(lot.bestBefore)}`;
-      const note = `About ${amount(lot.tooMuch, item.unit)} would be left over, worth ${money(worth, currency)}`;
+      const note = `About ${amount(lot.tooMuch, item.unit)} would go off, worth ${money(worth, currency)}`;
       add("soon", "stock", `Use up ${item.name} ${when}${andMore(soon)}`, note);
     }
     const rises = dearer(shop2).filter((rise) => !card2?.about.includes(rise.name));
@@ -1493,8 +1491,10 @@
     const { order } = item;
     const when = order.by <= today ? "now" : `by ${shortDate(order.by)}`;
     const why = order.event ? `${order.event.name}, last year ${amount(order.event.lastYear, "")}` : `here about ${dayMonth(order.arrives)} · ${money(order.cost, currency)}`;
+    const old = item.lots.findLast((lot) => lot.tooMuch > 0.05);
+    const after = old && item.spoils > 0.5 ? `, for after ${dayMonth(old.bestBefore)}` : "";
     return [
-      `Order ${amount(order.amount, item.unit)}`,
+      `Order ${amount(order.amount, item.unit)}${after}`,
       `${when}${order.parts ? ", in two deliveries" : ""} · ${why}`
     ];
   }
@@ -1678,10 +1678,7 @@
       tiles(
         tile(
           "To order",
-          orders.length ? money(
-            orders.reduce((all, o) => all + o.order.cost, 0),
-            currency
-          ) : "Nothing",
+          orders.length ? money(orderCost(orders), currency) : "Nothing",
           many(orders.length, "item") + (orders.some((o) => o.order.event) ? `, with ${shop2.event.name}` : "")
         ),
         tile(
@@ -1740,9 +1737,9 @@
     return day;
   }
   var LIMIT = "We only have last year to compare.";
-  function pace({ lastYear, single, beside: { now, then }, slower, expected }) {
+  function pace({ lastYear, single, beside: { now, then, from, to }, slower, expected }) {
     const start = `${number(lastYear)} sold in the same weeks last year${single ? `, without one sale of ${number(single)}` : ""}.`;
-    const who = slower ? "In the weeks before it ran out it sold" : "In the last six weeks the other sizes and colours sold";
+    const who = `From ${dayMonth(from)} to ${dayMonth(to)} ${slower ? "it" : "the other sizes and colours"} sold`;
     return expected >= lastYear ? `${start} ${who} about as many as last year or more (${count(now)}, was ${count(then)}).` : `${start} ${who} ${count(now)}, last year ${count(then)}: ${number(lastYear)} × ${count(now)} ÷ ${count(then)} makes ${expected}.`;
   }
   function leftOff2(card2, shop2, arrives) {
@@ -1791,7 +1788,8 @@
           "If half sell",
           cash(half),
           and(list.map((g) => `${number(Math.floor(g.amount / 2))} × ${price(g.price)}`))
-        ]
+        ],
+        ["At 30% off", cash(till * 0.7 - cost), "You keep this if all of it sells at sale prices"]
       ],
       check: `Look again on ${dayMonth(card2.check)}.`
     };
@@ -1834,7 +1832,12 @@
         card2.only && [
           "You keep",
           cash(kept),
-          `${number(missed)} × ${price(product.price)} = ${cash(card2.till)}, minus the order${card2.others > 5e-3 ? ` and ${number(missed)} × ${exact(card2.others)} of other goods` : ""}`
+          `${number(missed)} × ${price(product.price)} = ${cash(card2.till)}, minus the order${card2.others > 5e-3 ? ` and ${number(missed)} × ${exact(card2.others)} of other goods` : ""}${missed < product.pieces ? `. What you have makes the other ${number(product.pieces - missed)}` : ""}`
+        ],
+        card2.lately && [
+          "This month so far",
+          number(card2.lately.now),
+          `${product.name}. Last year ${number(card2.lately.then)} on the same days`
         ]
       ].filter(Boolean),
       check: `Count what is left when you close on ${dayMonth(event.date)}. None left: you may have run out early, so order more next year. Much left: order less next year.`
@@ -1880,12 +1883,12 @@
     const yearAgo = before?.basis === "last year" && before.revenue > 0 ? before : null;
     const change = yearAgo ? month.revenue / yearAgo.revenue - 1 : 0;
     const shut = yearAgo && Math.abs(month.openDays - yearAgo.openDays) > 2;
-    const title2 = ordered ? "That was the main job" : unchecked.length ? "Nothing found in what I could check" : change < -0.1 && !shut ? "No single job stands out" : usual ? "Nothing new to decide, just the usual list" : "Nothing needs doing this week";
+    const title2 = ordered ? "Nothing else is as big as that" : unchecked.length ? "Nothing found in what I could check" : usual ? "No big decision today, just the usual list" : "Nothing needs doing this week";
     const level = Math.abs(change) < 0.05 ? "About level" : `${percent(Math.abs(change))} ${change > 0 ? "more" : "less"}`;
     const beside = yearAgo ? `, ${cash(yearAgo.revenue)} on the same days last year. ${shut ? `Open on ${month.openDays} days, last year on ${yearAgo.openDays}` : level}.` : ". We can’t compare with last year yet.";
     return {
       title: title2,
-      step: `${cash(month.revenue)} in the till this month${beside}`,
+      step: `${cash(month.revenue)} net sales this month${beside}`,
       unchecked: unchecked.length ? `I couldn’t check ${and(unchecked)}.` : null
     };
   }
@@ -1917,13 +1920,28 @@
   function answerWords(card2, given, shop2) {
     const { exact } = writers(shop2);
     return {
-      ordered: `Good. This page orders nothing, so please tell the supplier. From ${dayMonth(card2.check ?? 0)} it says what came of it.`,
-      enough: "Then a delivery or a count is missing in your file. This is quiet for five weeks.",
+      ordered: `This page orders nothing, so please send this to the supplier. From ${dayMonth(card2.check ?? 0)} it says what came of it.`,
+      enough: "If it is already here, add the delivery or a count to your file. This is quiet for five weeks.",
       never: "This will not be suggested again.",
       asked: "This is quiet for four weeks.",
       nobody: "Then there is nothing to change. The question comes back in a year.",
-      paid: `Compare one hour’s pay with ${exact(card2.each ?? 0)}. Ask them and the customers of those hours first.`
+      paid: `Those hours leave ${exact(card2.each ?? 0)} each to pay someone.`
     }[given];
+  }
+  function orderMessage(card2) {
+    const list = card2.goods ?? [card2];
+    const suppliers = [...new Set(list.map((g) => g.item.supplier))];
+    return suppliers.map((name) => {
+      const lines2 = list.filter((g) => g.item.supplier === name).map((g) => goods(g.amount, g.item));
+      return [name ? `${name}: please send` : "Please send", ...lines2].join("\n");
+    }).join("\n\n");
+  }
+  function payWords(quiet, pay, shop2) {
+    const { cash } = writers(shop2);
+    const hours = (quiet.last - quiet.first + 1) * (quiet.to - quiet.from);
+    const week = (pay - quiet.each) * hours;
+    if (week <= 0) return "Then those hours pay for themselves. Nothing to change.";
+    return `Then those ${hours} hours cost you about ${cash(week)} a week. Try it before you decide: for two weeks, ask everyone who comes then whether an earlier time would do. If most say yes, close earlier for a month and look at the sales again.`;
   }
   function outcomeWords({ given, item, bought, cost, sold, till }, shop2) {
     const { cash } = writers(shop2);
@@ -1987,6 +2005,17 @@
     });
     return cards.sort((a, b) => b.kept - a.kept)[0] ?? null;
   }
+  function soFar(shop2, name) {
+    const { from, to } = shop2.periods("month").at(-1);
+    const sold = (first, last) => sum3(
+      soldAs(shop2, name).filter((r) => r.date >= first && r.date <= last),
+      (r) => r.quantity
+    );
+    const { date, month, year } = parts(from);
+    const start = makeDay(year - 1, month, date);
+    const then = sold(start, start + to - from);
+    return start >= shop2.firstSale && then > 0 ? { now: sold(from, to), then } : null;
+  }
   function bigDay2(shop2) {
     const { event } = shop2;
     const cards = shop2.stock.filter((item) => item.order?.event && item.order.event.decides && !answered(shop2, "order", item.name)).map((item) => {
@@ -2004,6 +2033,7 @@
         item,
         event,
         product,
+        lately: soFar(shop2, product.name),
         only: users.length < 3,
         // flour goes into everything, so it is not tied to one product
         need: big.lastYear,
@@ -2130,6 +2160,7 @@
     )
   );
   var textButton = (words, onclick) => make("button", { type: "button", class: "undo", onclick }, words);
+  var BLOCKED = "This browser does not let the page remember that, so the card stays.";
   var results = (shop2, refresh2) => outcomes(shop2).map((outcome) => {
     const done = () => {
       forget(shop2, outcome.given);
@@ -2156,15 +2187,49 @@
       make("p", { class: "soft" }, "Only this browser remembers them.")
     );
   }
+  function message(card2) {
+    const text3 = orderMessage(card2);
+    const copy = async ({ currentTarget: button }) => {
+      try {
+        await navigator.clipboard.writeText(text3);
+        button.textContent = "Copied";
+      } catch {
+        button.textContent = "Please select and copy the text";
+      }
+    };
+    return [make("pre", null, text3), textButton("Copy", copy)];
+  }
+  function payBox(quiet, shop2) {
+    const result = make("p", { role: "status" });
+    const work = ({ target }) => {
+      const pay = Number(target.value.replace(",", "."));
+      result.textContent = pay > 0 ? payWords(quiet, pay, shop2) : "";
+    };
+    const box2 = make("input", { type: "text", inputmode: "decimal", size: 6, oninput: work });
+    return [make("label", null, `One hour’s pay, all costs in (${shop2.settings.currency}) `, box2), result];
+  }
+  function response({ card: card2, given }, shop2, refresh2) {
+    const undo = () => {
+      for (const name of card2.about) forget(shop2, { topic: card2.topic, name });
+      refresh2({ said: null }, ".answers button");
+    };
+    return make(
+      "div",
+      { class: "answered said", tabindex: -1 },
+      make("p", { role: "status" }, answerWords(card2, given, shop2), " ", textButton("Undo", undo)),
+      given === "ordered" && message(card2),
+      given === "paid" && payBox(card2, shop2)
+    );
+  }
   function nextCard(shop2, state2, refresh2) {
     const found = advice2(shop2);
     const [card2] = found.cards;
     const respond = (about) => (given, words) => {
-      const said = answer(shop2, about, given, words) ? answerWords(about, given, shop2) : "This browser does not let the page remember that, so the card stays.";
-      refresh2({ said, ordered: given === "ordered" }, ".said");
+      if (answer(shop2, about, given, words)) refresh2({ said: { card: about, given } }, ".said");
+      else refresh2({ said: "blocked" }, ".said");
     };
     const parts2 = [
-      state2.said && make("p", { class: "answered said", role: "status", tabindex: -1 }, state2.said)
+      state2.said === "blocked" ? make("p", { class: "answered said", role: "status", tabindex: -1 }, BLOCKED) : state2.said && response(state2.said, shop2, refresh2)
     ];
     const head = (words) => [
       make("p", { class: "eyebrow" }, "What to do next", words.when && make("span", null, words.when)),
@@ -2181,7 +2246,7 @@
         sums(words.sums, words.check)
       );
     } else {
-      const ordered = state2.said && state2.ordered;
+      const ordered = state2.said?.given === "ordered";
       const words = nothingWords(shop2, found, { usual: todoList(shop2).length > 0, ordered });
       parts2.push(head(words), words.unchecked && make("p", { class: "soft" }, words.unchecked));
       if (found.question) {
@@ -2270,10 +2335,7 @@
         ),
         tile(
           "To order",
-          orders.length ? money(
-            orders.reduce((all, o) => all + o.order.cost, 0),
-            currency
-          ) : "Nothing",
+          orders.length ? money(orderCost(orders), currency) : "Nothing",
           orders.length ? `${many(orders.length, "item")}${next.card?.cost ? `, with the ${next.card.about.length > 1 ? next.card.about.length : "one"} above` : ""}` : "No goods run out soon"
         )
       ),
@@ -2903,11 +2965,11 @@
   ];
   var latest = 0;
   var openKey = null;
-  function say(message, problems = []) {
+  function say(message2, problems = []) {
     const box2 = byId("message");
-    box2.hidden = !message;
+    box2.hidden = !message2;
     box2.replaceChildren(
-      make("p", null, message ?? ""),
+      make("p", null, message2 ?? ""),
       problems.length ? make(
         "ul",
         null,

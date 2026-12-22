@@ -221,3 +221,33 @@ test('the embedded samples are the same files that can be downloaded', async () 
     assert.ok(script.includes(book.toString('base64')));
   }
 });
+
+test('an answer changes the lists, stays after a reload, and can be taken back', async (t) => {
+  const page = await open(t, '#clothes', 390);
+  const title = page.locator('.next h2');
+  const jumper = page.locator('.runway li', { hasText: 'Wool jumper, Grey, M' }).locator('.advice');
+  const first = await title.textContent();
+  await page.getByRole('button', { name: 'I’ll order' }).click();
+  assert.match(await page.locator('.said pre').textContent(), /9 × Wool jumper, Grey, M/);
+  assert.match(await title.textContent(), /^Nothing else/);
+  await page.getByRole('link', { name: 'All goods' }).click();
+  assert.match(await jumper.first().textContent(), /You said: I’ll order/);
+  await page.reload();
+  await page.getByRole('link', { name: 'Today', exact: true }).click();
+  assert.notEqual(await title.textContent(), first);
+  await page.getByText('Your answers (2)').click();
+  await page.getByRole('button', { name: 'Undo' }).first().click();
+  await page.getByText('Your answers (1)').click();
+  await page.getByRole('button', { name: 'Undo' }).first().click();
+  assert.equal(await title.textContent(), first);
+  await page.getByRole('button', { name: 'I stopped them' }).click();
+  await page.locator('.said').getByRole('button', { name: 'Undo' }).click();
+  assert.equal(await title.textContent(), first);
+});
+
+test('quiet hours: with an hour’s pay typed in, the page finishes the sum', async (t) => {
+  const page = await open(t, '#cafe', 390);
+  await page.getByRole('button', { name: 'Someone is paid' }).click();
+  await page.getByLabel(/One hour’s pay/).fill('12,00');
+  await page.getByText('cost you about $58 a week').waitFor();
+});

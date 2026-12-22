@@ -4,7 +4,7 @@ import { answered } from '../answers.js';
 import { COLOURS, runway } from '../charts.js';
 import { dayMonth, nameOfMonth, shortDate } from '../days.js';
 import { make } from '../dom.js';
-import { dearer, lasts, leftOver, resting, toOrder } from '../findings.js';
+import { dearer, lasts, leftOver, resting, orderCost, toOrder } from '../findings.js';
 import { card, legend, live, tile, tiles } from '../parts.js';
 import { amount, many, money, percent } from '../words.js';
 import { addTip } from '../tip.js';
@@ -37,8 +37,10 @@ function advice(item, shop) {
   const why = order.event
     ? `${order.event.name}, last year ${amount(order.event.lastYear, '')}`
     : `here about ${dayMonth(order.arrives)} · ${money(order.cost, currency)}`;
+  const old = item.lots.findLast((lot) => lot.tooMuch > 0.05);
+  const after = old && item.spoils > 0.5 ? `, for after ${dayMonth(old.bestBefore)}` : '';
   return [
-    `Order ${amount(order.amount, item.unit)}`,
+    `Order ${amount(order.amount, item.unit)}${after}`,
     `${when}${order.parts ? ', in two deliveries' : ''} · ${why}`,
   ];
 }
@@ -245,12 +247,7 @@ export function stockPage(shop, state, refresh) {
     tiles(
       tile(
         'To order',
-        orders.length
-          ? money(
-              orders.reduce((all, o) => all + o.order.cost, 0),
-              currency,
-            )
-          : 'Nothing',
+        orders.length ? money(orderCost(orders), currency) : 'Nothing',
         many(orders.length, 'item') + (orders.some((o) => o.order.event) ? `, with ${shop.event.name}` : ''),
       ),
       tile(

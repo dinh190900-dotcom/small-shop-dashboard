@@ -60,7 +60,7 @@ Today opens with one job, or with none. Four fixed rules look for it. Each needs
 - **How much of a left-off size:** last year's sales in the weeks the order is for, times the pace of this year. The pace is the lower of two: how the other sizes sell, and how the size itself sold until it ran out. Days on which the shop was closed in one of the years are left out. Rounded down to whole packs, because what is left over has to be sold off. Without last year, only for two weeks.
 - **Money both ways:** every card says what the order costs, what stays if all of it sells, and what happens if it does not. An order that leaves less than a tenth of its cost is not suggested, and nothing is that is worth less than half a day's gross profit in four weeks.
 - **Nothing** is an answer too. It says what it rests on and what could not be checked. When the file is more than six days old, there is no advice at all.
-- **Answers** stay in the browser, for each item. The lists follow them. On the day to look again, the page says what was bought and sold since. It does not claim that the advice was the reason.
+- **Answers** stay in the browser, for each item. The lists follow them. After “I’ll order” there is a message to send to each supplier. After “Someone is paid” the page asks for an hour’s pay and finishes the sum. On the day to look again, the page says what was bought and sold since. It does not claim that the advice was the reason.
 
 Two rules were tried and dropped. “Too much stock” was wrong 21 times in 24, because the goods were waiting for their season. “Too much is thrown away” was wrong 4 times in 7.
 

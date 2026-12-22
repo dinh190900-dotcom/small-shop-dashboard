@@ -3,7 +3,7 @@
 // not in the file, so a card asks. How the rules were chosen and tested: docs/HOW-IT-WORKS.md.
 
 import { allAnswers, answered } from './answers.js';
-import { weekday } from './days.js';
+import { makeDay, parts, weekday } from './days.js';
 import { dearer } from './findings.js';
 import { family, usualGap } from './stock.js';
 
@@ -64,6 +64,20 @@ function leftOff(shop) {
   return cards.sort((a, b) => b.kept - a.kept)[0] ?? null;
 }
 
+/** Sales of one product this month, and on the same days last year. */
+function soFar(shop, name) {
+  const { from, to } = shop.periods('month').at(-1);
+  const sold = (first, last) =>
+    sum(
+      soldAs(shop, name).filter((r) => r.date >= first && r.date <= last),
+      (r) => r.quantity,
+    );
+  const { date, month, year } = parts(from);
+  const start = makeDay(year - 1, month, date);
+  const then = sold(start, start + to - from);
+  return start >= shop.firstSale && then > 0 ? { now: sold(from, to), then } : null;
+}
+
 /** 2. A big day in the sheet Events that needs more than there is, while an order still arrives in time. */
 function bigDay(shop) {
   const { event } = shop;
@@ -84,6 +98,7 @@ function bigDay(shop) {
         item,
         event,
         product,
+        lately: soFar(shop, product.name),
         only: users.length < 3, // flour goes into everything, so it is not tied to one product
         need: big.lastYear,
         single: big.single,

@@ -201,8 +201,8 @@ function wasOpen(open, from, to, first) {
 
 /** Sales this year and last year on the days the shop was open in both. */
 function bothYears(items, from, to, { open, first }) {
-  const found = { now: 0, then: 0, days: 0 };
-  for (let day = Math.max(from, first + 364); day <= to; day++) {
+  const found = { now: 0, then: 0, days: 0, from: Math.max(from, first + 364), to };
+  for (let day = found.from; day <= to; day++) {
     if (!open.days.has(day) || !open.days.has(day - 364)) continue;
     found.days++;
     found.now += sum(items, (item) => item.used.get(day) ?? 0);
