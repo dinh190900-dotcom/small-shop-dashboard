@@ -21,6 +21,39 @@ async function open(t, hash = '', width = 1280) {
   await page.waitForSelector('#dashboard .card');
   return page;
 }
+
+test('old and clean rows stand side by side, and on a phone one takes the place of the other', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  t.after(() => page.close());
+  await page.goto(pathToFileURL('dist/cleaning.html').href + '#cafe');
+  await page.getByRole('heading', { name: 'The café took $103,430' }).waitFor();
+  const sales = page.locator('.pairs').first();
+  const late = sales.locator('tbody').filter({ has: page.getByRole('rowheader', { name: '69' }) });
+  assert.deepEqual(await late.locator('mark').allTextContents(), [
+    '01/11/2025',
+    'Late',
+    'x1',
+    '1 Nov 2025',
+    'Latte',
+    '1',
+  ]);
+  assert.ok(await sales.getByText('A total, not a sale').isVisible());
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await sales.getByText('Crossiant').isVisible(), true);
+  assert.equal(await sales.getByText('Croissant').isVisible(), false);
+  await page.getByRole('radio', { name: 'After' }).first().check();
+  assert.equal(await sales.getByText('Crossiant').isVisible(), false);
+  assert.equal(await sales.getByText('Croissant').isVisible(), true);
+
+  for (const shop of ['Flower shop', 'Clothes shop']) {
+    await page.getByRole('link', { name: shop }).click();
+    await page.locator('#shops [aria-current]', { hasText: shop }).waitFor();
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.equal(wide, 0, `${shop} scrolls sideways`);
+  }
+});
+
 const name = (page) => page.locator('#shop-name').textContent();
 const PAGES = ['today', 'sales', 'products', 'stock'];
 

@@ -34,25 +34,26 @@ def read_sales(book, styles, colours, log):
     rows = []
     for number, (when, receipt, code, quantity, price) in enumerate(book["till_export_new"].iter_rows(min_row=2, values_only=True), 2):
         if code == "TEST":
-            log.fixed("Sales", "Test sales taken out", f"{code}, {price}", "left out")
+            log.leave_out(("till_export_new", number), "Sales", "Test sales taken out", f"{code}, {price}")
             continue
         product = from_code(code, styles, colours)
         if not product:
             log.ask("Sales", number, f"Receipt {receipt} on {when[:10]} sold {code} for {price}. No product has this code", "left out of the totals")
+            log.left_out["till_export_new", number] = "Unknown codes, now a question"
             continue
         day, time = when.split("T")
         log.fixed("Sales", "Product codes turned into names", code, ", ".join(product))
-        rows.append((day, time[:5], receipt, product, quantity, price))
-    for when, time, receipt, words, quantity, price in book["old till"].iter_rows(min_row=2, values_only=True):
-        rows.append((read_date(when, log, "Sales", "month first"), time, f"R{receipt}", from_words(words, styles, colours, log), quantity, price))
-    sales = [{"date": read_date(day, log, "Sales"), "time": time, "receipt": receipt, "product": product[0], "option": product[1],
-              "quantity": quantity, "price": read_number(price, log, "Sales")} for day, time, receipt, product, quantity, price in rows]
+        rows.append((("till_export_new", number), day, time[:5], receipt, product, quantity, price))
+    for number, (when, time, receipt, words, quantity, price) in enumerate(book["old till"].iter_rows(min_row=2, values_only=True), 2):
+        rows.append((("old till", number), read_date(when, log, "Sales", "month first"), time, f"R{receipt}", from_words(words, styles, colours, log), quantity, price))
+    sales = [{"at": at, "date": read_date(day, log, "Sales"), "time": time, "receipt": receipt, "product": product[0], "option": product[1],
+              "quantity": quantity, "price": read_number(price, log, "Sales")} for at, day, time, receipt, product, quantity, price in rows]
     sales = drop_repeats(sales, lambda r: (r["date"], r["receipt"], r["product"], r["option"]), log, "Sales",
                          "Sales found in both the old and the new till")
-    for when, receipt, code, pieces, money in book["Refunds"].iter_rows(min_row=2, values_only=True):
+    for number, (when, receipt, code, pieces, money) in enumerate(book["Refunds"].iter_rows(min_row=2, values_only=True), 2):
         name, option = from_code(code, styles, colours)
         log.fixed("Sales", "Refunds brought in as sales below zero", f"{pieces} piece, {money} back", f"{-pieces} piece")
-        sales.append({"date": read_date(when, log, "Sales"), "time": "", "receipt": receipt, "product": name, "option": option,
+        sales.append({"at": ("Refunds", number), "date": read_date(when, log, "Sales"), "time": "", "receipt": receipt, "product": name, "option": option,
                       "quantity": -pieces, "price": read_number(money, log, "Sales") / pieces})
     return sorted(sales, key=lambda r: int(r["receipt"][1:]))
 
@@ -66,7 +67,7 @@ def read_purchases(book, log):
             if amount:
                 option = colour if size == "one size" else f"{colour}, {size}"
                 log.fixed("Purchases", "Sizes spread over columns turned into one row each", f"{style}, column {size}", f"{style}, {option}")
-                rows.append({"row": number, "date": read_date(when, log, "Purchases"), "item": f"{style}, {option}", "amount": amount,
+                rows.append({"at": ("stock in", number), "row": number, "date": read_date(when, log, "Purchases"), "item": f"{style}, {option}", "amount": amount,
                              "cost": round(each * amount, 2), "supplier": supplier, "best_before": None})
     check_costs(rows, log)
     return rows

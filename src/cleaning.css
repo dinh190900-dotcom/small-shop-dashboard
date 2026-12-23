@@ -1,0 +1,134 @@
+/* The page “Before and after”. The frame and the colours come from styles.css. */
+.top {
+  padding-top: 16px;
+}
+.headline {
+  font-size: 1.25rem;
+}
+.sums {
+  margin: 10px 0;
+}
+.sums div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sums dd {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sums .result {
+  border: 0;
+  font-weight: 600;
+}
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+.files .button {
+  margin: 0;
+  text-decoration: none;
+}
+.files .main {
+  border-color: var(--green);
+  color: #fff;
+  background: var(--green);
+}
+.files .main:hover {
+  background: var(--deep);
+}
+
+.pair-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: 8px;
+}
+.pairs + .soft {
+  margin-top: 8px;
+}
+.pairs table {
+  font-size: 0.8125rem;
+}
+.pairs td,
+.pairs th {
+  padding: 5px 6px;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.pairs tbody th {
+  color: var(--soft);
+  font-weight: 400;
+}
+.pairs .old {
+  background: #fbf8f4;
+}
+.pairs .new {
+  background: #f6faf6;
+}
+.sides th {
+  color: var(--ink);
+  font-weight: 600;
+}
+.pairs mark {
+  margin: 0 -4px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  color: inherit;
+}
+.pairs .old mark {
+  background: #f8dfb8;
+}
+.pairs .new mark {
+  background: #cde8d3;
+}
+.out .old {
+  color: var(--soft);
+  text-decoration: line-through;
+}
+.pairs .why {
+  color: var(--red);
+}
+.table:not(.pairs) th:first-child {
+  min-width: 150px;
+}
+.questions {
+  margin-top: 6px;
+}
+.questions li {
+  padding: 5px 0;
+}
+
+/* Wide enough for both files: no switch. Otherwise one at a time, in the same place. */
+@media (min-width: 1100px) {
+  .pair-head .switch {
+    display: none;
+  }
+  .pairs tr > .old + .new {
+    border-left: 3px solid #fff;
+  }
+}
+@media (max-width: 1099.9px) {
+  .sides,
+  [data-side='old'] .new:not(.why),
+  [data-side='old'] .more-rows,
+  [data-side='new'] .old {
+    display: none;
+  }
+  [data-side='old'] .why {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .card.seven,
+  .card.five {
+    grid-column: 1 / -1;
+  }
+}

@@ -96,6 +96,7 @@ async function openSample(key) {
   openKey = key;
   byId('before').href = `samples/${key}-before.xlsx`;
   byId('after').href = `samples/${key}-after.xlsx`;
+  byId('compare').href = `cleaning.html#${key}`;
   await open(async () => {
     const letters = atob(await loadSample(key));
     return Uint8Array.from(letters, (letter) => letter.charCodeAt(0)).buffer;

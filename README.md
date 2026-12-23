@@ -14,7 +14,9 @@ It works for any small shop. The same pages, with no change to the code, reads t
 
 ## Try it
 
-**Online:** [café](https://dinh190900-dotcom.github.io/small-shop-dashboard/#cafe/today) · [flower shop](https://dinh190900-dotcom.github.io/small-shop-dashboard/#flowers/today) · [clothes shop](https://dinh190900-dotcom.github.io/small-shop-dashboard/#clothes/today). A file that you open there is read in your browser and sent to nobody.
+**Before and after cleaning, side by side:** [café](https://dinh190900-dotcom.github.io/small-shop-dashboard/cleaning.html#cafe) · [flower shop](https://dinh190900-dotcom.github.io/small-shop-dashboard/cleaning.html#flowers) · [clothes shop](https://dinh190900-dotcom.github.io/small-shop-dashboard/cleaning.html#clothes)
+
+**The dashboards:** [café](https://dinh190900-dotcom.github.io/small-shop-dashboard/#cafe/today) · [flower shop](https://dinh190900-dotcom.github.io/small-shop-dashboard/#flowers/today) · [clothes shop](https://dinh190900-dotcom.github.io/small-shop-dashboard/#clothes/today). A file that you open there is read in your browser and sent to nobody.
 
 **On your computer:** open `dist/index.html`. Nothing needs to be installed. Choose a shop at the top, or open your own `.xlsx` file: start from [`samples/template.xlsx`](samples/template.xlsx).
 
@@ -40,6 +42,16 @@ A part with nothing to say is not shown. A clothes shop never sees goods past th
 | ![Sales](docs/sales.png) | ![Products](docs/products.png) | ![Stock](docs/stock.png) |
 
 ## How the files are cleaned
+
+[![Rows of the old file beside the clean ones](docs/cleaning.png)](https://dinh190900-dotcom.github.io/small-shop-dashboard/cleaning.html)
+
+| Shop         | The old file says      | What was wrong                                                                       | What is true |
+| ------------ | ---------------------- | ------------------------------------------------------------------------------------ | ------------ |
+| Café         | $207,183.50 of sales   | 446 totals between the sales, 64 sales typed twice                                   | $103,430.00  |
+| Flower shop  | £45,967.62 of bills    | 18 deliveries entered twice                                                          | £45,152.75   |
+| Clothes shop | €381,084.00 in 2 tills | 8 test sales, 99 sales in both tills, refunds kept apart, one code nobody recognises | €273,727.00  |
+
+The rows, sums and counts on [that page](https://dinh190900-dotcom.github.io/small-shop-dashboard/cleaning.html) come from `npm run compare`. Every line of sales in the old files is either in the clean file or left out for a named reason.
 
 Each shop has one short script in [`clean/`](clean) with its own list of spellings, so a person can check every decision. Every clean file has:
 

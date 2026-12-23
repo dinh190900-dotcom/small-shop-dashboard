@@ -59,14 +59,14 @@ def read_sales(book, products, log):
             if not row.get("receipt"):
                 previous = None  # a total ends the day, so the next date must come from below
                 if number > 1:
-                    log.fixed("Sales", "Totals written between the sales taken out", tidy(row["product"]), "left out")
+                    log.leave_out((tab.title, number), "Sales", "Totals written between the sales taken out", tidy(row["product"]))
                 continue
             when = read_date(row["date"], log, "Sales") if row["date"] else None
             if not when:
                 when = previous
                 log.fixed("Sales", "Missing dates taken from the next receipt of the same day", f"(empty), {row['receipt']}", "date filled in")
             previous = when
-            rows.append({"date": when, "time": row["time"], "receipt": row["receipt"], "product": names.find(row["product"]),
+            rows.append({"at": (tab.title, number), "date": when, "time": row["time"], "receipt": row["receipt"], "product": names.find(row["product"]),
                          "option": "", "quantity": int(read_number(row["quantity"], log, "Sales")),
                          "price": read_number(row["price"], log, "Sales")})
     fill_first_dates(rows)
@@ -85,7 +85,7 @@ def read_purchases(book, units, log):
     rows = []
     for number, (when, what, amount, paid, who, best) in enumerate(book["Buying"].iter_rows(min_row=3, values_only=True), 3):
         item = names.find(what)
-        rows.append({"row": number, "date": read_date(when, log, "Purchases"), "item": item,
+        rows.append({"at": ("Buying", number), "row": number, "date": read_date(when, log, "Purchases"), "item": item,
                      "amount": read_amount(amount, units[item], log, "Purchases"),
                      "cost": read_number(paid, log, "Purchases") if paid else None, "supplier": suppliers.find(who),
                      "best_before": read_date(best, log, "Purchases") if best else None})
@@ -95,11 +95,11 @@ def read_purchases(book, units, log):
 
 def read_waste(book, units, log):
     names, rows = Names(units, {}, log, "Waste"), []
-    for (note,) in book["bin"].iter_rows(min_row=2, max_col=1, values_only=True):
+    for number, (note,) in enumerate(book["bin"].iter_rows(min_row=2, max_col=1, values_only=True), 2):
         when, amount, item, reason = re.fullmatch(r"([\d/]+): ([\d.]+ ?\w+) (.+), (.+)", note).groups()
         item = names.find(item)
         log.fixed("Waste", "Notes split into date, item, amount and reason", note, REASONS[reason])
-        rows.append({"date": read_date(when, log, "Waste"), "item": item, "amount": read_amount(amount, units[item], log, "Waste"),
+        rows.append({"at": ("bin", number), "date": read_date(when, log, "Waste"), "item": item, "amount": read_amount(amount, units[item], log, "Waste"),
                      "reason": REASONS[reason]})
     return rows
 

@@ -16,10 +16,15 @@ class Log:
     def __init__(self):
         self.changes = {}
         self.questions = []
+        self.left_out = {}  # (sheet, row) of the old file: why it is not in the clean one
 
     def fixed(self, where, what, before, after):
         entry = self.changes.setdefault((where, what), {"count": 0, "before": before, "after": after})
         entry["count"] += 1
+
+    def leave_out(self, at, where, what, before, after="left out"):
+        self.left_out[at] = what
+        self.fixed(where, what, before, after)
 
     def ask(self, where, row, problem, used):
         self.questions.append({"where": where, "row": row, "problem": problem, "used": used})
@@ -113,7 +118,7 @@ def drop_repeats(rows, key, log, where, what):
     seen, kept = set(), []
     for row in rows:
         if key(row) in seen:
-            log.fixed(where, what, ", ".join(str(part) for part in key(row)), "counted once")
+            log.leave_out(row["at"], where, what, ", ".join(str(part) for part in key(row)), "counted once")
         else:
             seen.add(key(row))
             kept.append(row)

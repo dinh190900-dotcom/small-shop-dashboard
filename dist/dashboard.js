@@ -3194,6 +3194,7 @@
     openKey = key5;
     byId("before").href = `samples/${key5}-before.xlsx`;
     byId("after").href = `samples/${key5}-after.xlsx`;
+    byId("compare").href = `cleaning.html#${key5}`;
     await open(async () => {
       const letters = atob(await loadSample(key5));
       return Uint8Array.from(letters, (letter) => letter.charCodeAt(0)).buffer;

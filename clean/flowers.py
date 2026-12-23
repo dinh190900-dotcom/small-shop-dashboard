@@ -46,10 +46,10 @@ def read_sales(book, products, log):
     for number, (when, clock, slip, sold, how_many, each, paid) in enumerate(book["Sales book"].iter_rows(values_only=True), 1):
         if when == "Day":
             if number > 1:
-                log.fixed("Sales", "Page headings repeated in the list taken out", "Day, Time, No., Sold", "left out")
+                log.leave_out(("Sales book", number), "Sales", "Page headings repeated in the list taken out", "Day, Time, No., Sold")
             continue
         if each is None:
-            log.fixed("Sales", "Notes written between the sales taken out", sold, "left out")
+            log.leave_out(("Sales book", number), "Sales", "Notes written between the sales taken out", sold)
             continue
         if when:
             day = year_of(when, day)
@@ -59,7 +59,7 @@ def read_sales(book, products, log):
         if slip:
             time, receipt = clock.replace(".", ":"), slip
         each = read_number(each, log, "Sales")
-        rows.append({"date": day, "time": time, "receipt": receipt, "product": names.find(sold), "option": "",
+        rows.append({"at": ("Sales book", number), "date": day, "time": time, "receipt": receipt, "product": names.find(sold), "option": "",
                      "quantity": read_quantity(how_many, each, paid, log), "price": each})
     return rows
 
@@ -74,7 +74,7 @@ def read_purchases(book, items, log):
         if keeps != "-":
             best = date.fromordinal(when.toordinal() + int(keeps.split()[0]))
             log.fixed("Purchases", "“Keeps 7 days” turned into a best-before date", f"{when}, {keeps}", best)
-        rows.append({"row": number, "date": when, "item": names.find(what), "amount": count * size,
+        rows.append({"at": ("deliveries", number), "row": number, "date": when, "item": names.find(what), "amount": count * size,
                      "cost": read_number(bill, log, "Purchases"), "supplier": re.sub(r" \(bill\)$", "", grower), "best_before": best})
     rows = drop_repeats(rows, lambda r: (r["date"], r["item"], r["amount"], r["cost"]), log, "Purchases",
                         "Deliveries entered from the note and again from the bill")

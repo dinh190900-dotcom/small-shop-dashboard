@@ -1,4 +1,5 @@
 """The invented shops are known exactly, so the cleaned rows can be compared with the truth, row by row."""
+import json
 import sys
 import unittest
 from collections import Counter
@@ -7,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent.parent
 sys.path[:0] = [str(ROOT / "samples"), str(ROOT / "clean")]
 
+from compare import SHOWN, compare  # noqa: E402
 from run import clean_shop  # noqa: E402
 from shops import SHOPS  # noqa: E402
 from simulate import Shop  # noqa: E402
@@ -53,6 +55,17 @@ class CleanedRows(unittest.TestCase):
 
             with self.subTest(shop=shop["key"], what="questions"):
                 self.assertEqual(len(log.questions), ASKED[shop["key"]])
+
+
+class BeforeAndAfter(unittest.TestCase):
+    def test_the_steps_lead_to_the_clean_total_and_the_page_is_up_to_date(self):
+        saved = json.loads((ROOT / "samples" / "compare.json").read_text(encoding="utf-8"))
+        for key in SHOWN:
+            with self.subTest(shop=key):
+                shop = compare(key)  # stops by itself when a line is lost or counted twice
+                money = shop["money"]
+                self.assertEqual(round(money["before"] + sum(value for _, value in money["steps"]), 2), money["after"])
+                self.assertEqual(json.loads(json.dumps(shop)), saved[key], "run npm run compare")
 
 
 if __name__ == "__main__":

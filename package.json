@@ -5,12 +5,22 @@
   "type": "module",
   "description": "Cleans a small shop’s Excel file and shows it in four short dashboards, for any kind of shop",
   "scripts": {
+    "compare": "python3 clean/compare.py",
     "build": "node build.js",
     "pretest": "npm run build",
     "test": "node tests/run.js",
     "format": "prettier --write src tests build.js"
   },
-  "engines": { "node": ">=18" },
-  "prettier": { "printWidth": 110, "singleQuote": true },
-  "devDependencies": { "esbuild": "^0.25.0", "playwright": "1.63.0", "prettier": "^3.4.0" }
+  "engines": {
+    "node": ">=18"
+  },
+  "prettier": {
+    "printWidth": 110,
+    "singleQuote": true
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "playwright": "1.63.0",
+    "prettier": "^3.4.0"
+  }
 }

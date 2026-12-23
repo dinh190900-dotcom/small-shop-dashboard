@@ -5,6 +5,7 @@ import esbuild from 'esbuild';
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist/samples', { recursive: true });
 cpSync('src/index.html', 'dist/index.html');
+cpSync('src/cleaning.html', 'dist/cleaning.html');
 cpSync('src/fonts', 'dist/fonts', { recursive: true });
 
 for (const key of ['cafe', 'flowers', 'clothes']) {
@@ -19,7 +20,12 @@ for (const key of ['cafe', 'flowers', 'clothes']) {
 cpSync('samples/template.xlsx', 'dist/samples/template.xlsx');
 
 await esbuild.build({
-  entryPoints: { dashboard: 'src/main.js', styles: 'src/styles.css' },
+  entryPoints: [
+    { in: 'src/main.js', out: 'dashboard' },
+    { in: 'src/styles.css', out: 'styles' },
+    { in: 'src/cleaning.js', out: 'cleaning' },
+    { in: 'src/cleaning.css', out: 'cleaning' },
+  ],
   outdir: 'dist',
   bundle: true,
   target: 'es2022',
