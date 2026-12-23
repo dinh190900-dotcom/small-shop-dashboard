@@ -14,7 +14,9 @@ It works for any small shop. The same pages, with no change to the code, reads t
 
 ## Try it
 
-Open `dist/index.html`. Nothing needs to be installed. Choose a shop at the top, or open your own `.xlsx` file: start from [`samples/template.xlsx`](samples/template.xlsx).
+**Online:** [café](https://dinh190900-dotcom.github.io/small-shop-dashboard/#cafe/today) · [flower shop](https://dinh190900-dotcom.github.io/small-shop-dashboard/#flowers/today) · [clothes shop](https://dinh190900-dotcom.github.io/small-shop-dashboard/#clothes/today). A file that you open there is read in your browser and sent to nobody.
+
+**On your computer:** open `dist/index.html`. Nothing needs to be installed. Choose a shop at the top, or open your own `.xlsx` file: start from [`samples/template.xlsx`](samples/template.xlsx).
 
 The page reads the Excel file itself. Change a number in Excel, save, open the file again, and everything is worked out anew. The file stays on your computer.
 
