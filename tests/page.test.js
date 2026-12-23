@@ -51,6 +51,10 @@ test('old and clean rows stand side by side, and on a phone one takes the place 
     await page.locator('#shops [aria-current]', { hasText: shop }).waitFor();
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.equal(wide, 0, `${shop} scrolls sideways`);
+    const low = await page
+      .locator('nav a, .button, .switch input, .more')
+      .evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().height < 44).length);
+    assert.equal(low, 0, `${shop} has buttons too low for a finger`);
   }
 });
 

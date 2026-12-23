@@ -113,6 +113,21 @@
   }
 }
 @media (max-width: 1099.9px) {
+  .top nav a,
+  .files .button,
+  .pair-head .switch span,
+  .card .more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+  }
+  .pair-head .switch input {
+    margin: 0;
+  }
+  .pair-head .switch span {
+    padding-inline: 16px;
+  }
   .sides,
   [data-side=old] .new:not(.why),
   [data-side=old] .more-rows,
