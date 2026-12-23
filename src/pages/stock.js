@@ -8,6 +8,7 @@ import { dearer, lasts, leftOver, resting, orderCost, toOrder } from '../finding
 import { card, legend, live, tile, tiles } from '../parts.js';
 import { amount, many, money, number, percent } from '../words.js';
 import { message } from './next.js';
+import { seasonEnds } from '../season.js';
 import { addTip } from '../tip.js';
 
 const DAYS = 28;
@@ -208,6 +209,39 @@ function clearCard(shop) {
   );
 }
 
+/** Lower the price now, or wait? Last year shows what still sells before the season is over. */
+function seasonCard(shop) {
+  const { currency } = shop.settings;
+  const list = seasonEnds(shop);
+  if (!list.length) return null;
+  const [first] = list;
+  const part = ({ name, left }) => (name ? `${name} ${left}` : null);
+  return card(
+    'side',
+    first.left
+      ? `About ${amount(first.left, first.unit)} of ${first.name} may be left over`
+      : 'No sale needed before the season ends',
+    'Goods that stop selling soon, at the pace of this year',
+    lines(
+      list
+        .slice(0, 4)
+        .map((g) => [
+          g.name,
+          g.left ? money(g.worth, currency) : `${amount(g.here, g.unit)} here`,
+          g.left
+            ? [
+                `${amount(g.left, g.unit)} of ${number(Math.round(g.here))} left after ${dayMonth(g.end)}, at cost`,
+                g.parts.slice(0, 4).map(part).filter(Boolean).join(' · '),
+              ]
+                .filter(Boolean)
+                .join('. ')
+            : `Customers for about ${number(Math.round(g.sales))} until ${dayMonth(g.end)}`,
+          g.left ? 'bad' : null,
+        ]),
+    ),
+  );
+}
+
 function wasteCard(shop) {
   const { currency } = shop.settings;
   const list = shop.losses(shop.known - 90, shop.known);
@@ -310,6 +344,14 @@ export function stockPage(shop, state, refresh) {
           state.allStock ? 'Show fewer' : `Show all ${list.length}`,
         ),
     ),
-    make('div', { class: 'four stack' }, sizesCard(shop), clearCard(shop), dearerCard(shop), wasteCard(shop)),
+    make(
+      'div',
+      { class: 'four stack' },
+      sizesCard(shop),
+      clearCard(shop),
+      seasonCard(shop),
+      dearerCard(shop),
+      wasteCard(shop),
+    ),
   ];
 }

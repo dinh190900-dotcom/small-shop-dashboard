@@ -54,6 +54,9 @@ function whyCard(shop, period, before) {
   );
 }
 
+/** A guess is not told to the last pound. */
+const roughly = (value, currency) => money(Number(value.toPrecision(value < 1000 ? 1 : 2)), currency);
+
 function runningCard(shop, period, before) {
   const { currency } = shop.settings;
   const now = addUp(period, period.to);
@@ -69,7 +72,7 @@ function runningCard(shop, period, before) {
       : `${money(Math.abs(gap), currency)} ${gap > 0 ? 'ahead of' : 'behind'} last year`;
   const note =
     then && period.partial
-      ? `The days after ${dayMonth(period.from + now.length - 1)} brought ${money(rest, currency)} last year.`
+      ? `The days after ${dayMonth(period.to)} brought ${money(rest, currency)} last year. The same again makes about ${roughly(now.at(-1) + rest, currency)} by ${dayMonth(period.ends)}.`
       : 'Added up day by day';
   return card(
     'six',

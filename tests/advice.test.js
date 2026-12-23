@@ -15,6 +15,7 @@ import { answer, allAnswers, forget } from '../src/answers.js';
 import { makeDay, plainDate } from '../src/days.js';
 import { toOrder } from '../src/findings.js';
 import { analyse } from '../src/numbers.js';
+import { seasonEnds } from '../src/season.js';
 import { readShop } from '../src/read-shop.js';
 import { readWorkbook } from '../src/xlsx.js';
 
@@ -182,4 +183,25 @@ test('an old file gets no advice, only the date it stops', () => {
   const found = advice(shop);
   assert.deepEqual(found.cards, []);
   assert.equal(nothingWords(shop, found, {}).title, 'Your sales stop on 20 Dec');
+});
+
+test('the end of a season: silent about goods that sell all year', async () => {
+  assert.deepEqual(seasonEnds(jackets()), []);
+  const names = async (key) => seasonEnds(analyse(await read(key))).map((g) => [g.name, g.left > 0]);
+  assert.deepEqual(
+    (await names('flowers')).map(([name]) => name),
+    ['Wreaths'],
+  );
+  assert.deepEqual((await names('clothes')).map(([name]) => name).sort(), ['Wool jumper', 'Wool scarf']);
+});
+
+test('the end of a season: what is here, less what sold in the same weeks last year', () => {
+  // Nothing sold from the 41st day after today last year; five a week of each size until then.
+  const over = END - 364 + 40;
+  const shop = jackets({ change: (rows) => rows.filter(([day]) => day <= over || day > over + 200) });
+  const [jackets5] = seasonEnds(shop);
+  const small = shop.stock.find((item) => item.name === 'Jacket, S');
+  const { left } = jackets5.parts.find((part) => part.name === 'S');
+  // 28 sold last year. M lies here unsold for 30 of the 42 days, so the kind sells at 68 of 90: 28 × 0.76 = 21.
+  assert.ok(Math.abs(left - (small.onHand - 21)) <= 2, `${left} of ${small.onHand}`);
 });
